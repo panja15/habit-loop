@@ -8,6 +8,8 @@ import {
   listActivitiesQuerySchema,
   upsertScheduleSchema,
   scheduleParamsSchema,
+  recordManualLogSchema,
+  logHistoryQuerySchema,
 } from "../schema/index.js";
 import {
   createActivityController,
@@ -17,6 +19,10 @@ import {
   archiveActivityController,
   upsertScheduleController,
 } from "../controllers/activity.controller.js";
+import {
+  recordManualLogController,
+  getActivityHistoryController,
+} from "../controllers/activity-log.controller.js";
 
 const router = express.Router();
 
@@ -54,12 +60,27 @@ router.delete(
   archiveActivityController,
 );
 
-// Single schedule configuration
+// Schedule sub-route (singular /schedule per task spec)
 router.put(
   "/:id/schedule",
   validate(scheduleParamsSchema, "params"),
   validate(upsertScheduleSchema, "body"),
   upsertScheduleController,
+);
+
+// Activity Logs sub-routes
+router.post(
+  "/:id/logs",
+  validate(activityIdParamSchema, "params"),
+  validate(recordManualLogSchema, "body"),
+  recordManualLogController,
+);
+
+router.get(
+  "/:id/logs",
+  validate(activityIdParamSchema, "params"),
+  validate(logHistoryQuerySchema, "query"),
+  getActivityHistoryController,
 );
 
 export default router;

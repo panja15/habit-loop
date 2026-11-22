@@ -2,7 +2,7 @@ import express from "express";
 
 import discovery from "./clients/consul.client.js";
 import { config } from "./config/index.js";
-import sequelize, { connectDB, syncDB } from "./config/db.js";
+import { connectDB, syncDB, sequelize } from "./config/db.js";
 import AppError from "./utils/appError.js";
 import { logger, buildLogMeta } from "./utils/logger.js";
 import {
@@ -10,6 +10,9 @@ import {
   requestResponseLogger,
 } from "./middlewares/correlationId.middleware.js";
 import activityRoutes from "./routes/activity.route.js";
+import internalRoutes from "./routes/internal.route.js";
+import { outboxRelay } from "./services/outbox-relay.service.js";
+import { eventPublisher } from "./services/event-publisher.service.js";
 
 const app = express();
 
@@ -30,7 +33,7 @@ app.get("/health", async (req, res) => {
     logger.error({
       ...buildLogMeta(req),
       statusCode: 503,
-      message: `Health check failed: database unreachable`,
+      message: "Health check failed: database unreachable",
     });
     res.status(503).json({
       status: "error",
@@ -42,6 +45,9 @@ app.get("/health", async (req, res) => {
 
 // Mount activity routes
 app.use("/api/v1/activities", activityRoutes);
+
+// Mount internal routes (never proxied through API Gateway)
+app.use("/internal/v1", internalRoutes);
 
 // 404 handler
 app.use((req, res, next) => {
@@ -93,6 +99,8 @@ if (process.env.NODE_ENV !== "test") {
     try {
       await connectDB();
       await syncDB();
+      await eventPublisher.initRabbitMQ();
+      outboxRelay.start();
 
       server = app.listen(config.PORT, async () => {
         logger.info({
@@ -119,6 +127,30 @@ if (process.env.NODE_ENV !== "test") {
           });
         }
       });
+
+      const gracefulShutdown = async (signal) => {
+        logger.info({ message: `Received ${signal}. Shutting down gracefully...` });
+        outboxRelay.stop();
+        await eventPublisher.close();
+
+        if (server) {
+          server.close(async () => {
+            logger.info({ message: "HTTP server closed." });
+            try {
+              await sequelize.close();
+              logger.info({ message: "Database connection closed." });
+            } catch (err) {
+              logger.error({ message: `Error closing database: ${err.message}` });
+            }
+            process.exit(0);
+          });
+        } else {
+          process.exit(0);
+        }
+      };
+
+      process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+      process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
     } catch (error) {
       logger.error({
         ...buildLogMeta({}),

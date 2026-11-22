@@ -1,15 +1,14 @@
 import crypto from "node:crypto";
-import { logger } from "../utils/logger.js";
 import { config } from "../config/index.js";
+import { logger } from "../utils/logger.js";
 
 /**
- * EventPublisher provides an interface for dispatching domain events.
- * It supports:
- * 1. Transactional Outbox persistence (events saved atomically within business transactions).
- * 2. RabbitMQ message broker publishing (when available).
- * 3. Local Development in-memory / structured log adapter (when message broker is not active).
+ * EventPublisher interface and implementations.
+ * Per specification:
+ * 1. RabbitMQ topic exchange when configured and connected.
+ * 2. LocalLogPublisher fallback (clearly documented as local dev adapter, not production broker).
  */
-class EventPublisher {
+export class EventPublisher {
   constructor() {
     this.amqpConnection = null;
     this.amqpChannel = null;
@@ -38,25 +37,8 @@ class EventPublisher {
     }
   }
 
-  /**
-   * Publish an ActivityLogged event
-   * Contract:
-   * eventId, eventType, tenantId, activityId, userId, logId, status, occurredAt, source
-   */
-  async publishActivityLogged(eventPayload, options = {}) {
-    const event = {
-      eventId: eventPayload.eventId || crypto.randomUUID(),
-      eventType: "ActivityLogged",
-      tenantId: eventPayload.tenantId,
-      activityId: eventPayload.activityId,
-      userId: eventPayload.userId,
-      logId: eventPayload.logId,
-      status: eventPayload.status,
-      occurredAt: eventPayload.occurredAt,
-      source: eventPayload.source,
-      publishedAt: new Date().toISOString(),
-    };
-
+  async publish(event, options = {}) {
+    // 1. If RabbitMQ is connected, publish to broker
     if (this.isAmqpConnected && this.amqpChannel) {
       try {
         const routingKey = `activity.logged.${event.status}`;
@@ -75,26 +57,42 @@ class EventPublisher {
           message: `[EventPublisher] Event published to RabbitMQ [${routingKey}]: ${event.eventId}`,
           eventId: event.eventId,
         });
-        return { success: true, mode: "rabbitmq", event };
-      } catch (publishErr) {
+        return { success: true, mode: "rabbitmq", eventId: event.eventId };
+      } catch (err) {
         logger.error({
           correlationId: options.correlationId,
-          message: `[EventPublisher] Failed to publish to RabbitMQ: ${publishErr.message}`,
+          message: `[EventPublisher] RabbitMQ publication error: ${err.message}`,
         });
+        throw err;
       }
     }
 
-    // Local Development Fallback: In-memory / Structured log dispatch
+    // 2. LocalLogPublisher Adapter (Local dev mode)
     logger.info({
       correlationId: options.correlationId,
-      message: `[EventPublisher:LocalAdapter] ActivityLogged event dispatched (Local development mode - not production broker delivery): ${event.eventId}`,
+      message: `[EventPublisher:LocalLogPublisher] ActivityLogged event dispatched (Local development mode - not production broker delivery): ${event.eventId}`,
       eventId: event.eventId,
       eventType: event.eventType,
       activityId: event.activityId,
       tenantId: event.tenantId,
+      userId: event.userId,
+      status: event.status,
     });
 
-    return { success: true, mode: "local_adapter", event };
+    return { success: true, mode: "local_log", eventId: event.eventId };
+  }
+
+  async close() {
+    try {
+      if (this.amqpChannel) {
+        await this.amqpChannel.close();
+      }
+      if (this.amqpConnection) {
+        await this.amqpConnection.close();
+      }
+    } catch (err) {
+      // ignore on shutdown
+    }
   }
 }
 
