@@ -1,81 +1,117 @@
 import jwt from "jsonwebtoken";
 import { config } from "../config/index.js";
-import AppError from "../utils/appError.js";
 import { logger, buildLogMeta } from "../utils/logger.js";
+import AppError from "../utils/appError.js";
 
-/**
- * JWT Authentication Middleware
- * 1. Validates JWT signatures using JWT_ACCESS_SECRET.
- * 2. Rejects missing, invalid, and expired tokens.
- * 3. Extracts user ID (sub), tenant ID (tenantId), and role from verified token.
- * 4. Never trusts userId or tenantId supplied in request bodies.
- */
-export const authenticate = (req, res, next) => {
-  const authHeader = req.get("Authorization");
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  if (!authHeader) {
-    logger.warn({
-      ...buildLogMeta(req),
-      statusCode: 401,
-      message: "Authorization header is missing",
-    });
-    return next(new AppError("Authorization header is missing", 401, "UNAUTHORIZED"));
-  }
-
-  const parts = authHeader.split(" ");
-  if (parts.length !== 2 || parts[0] !== "Bearer") {
-    logger.warn({
-      ...buildLogMeta(req),
-      statusCode: 401,
-      message: "Malformed authorization header format. Expected Bearer <token>",
-    });
-    return next(new AppError("Malformed authorization header", 401, "INVALID_TOKEN_FORMAT"));
-  }
-
-  const token = parts[1];
-
+export const authenticate = async (req, res, next) => {
   try {
-    const decoded = jwt.verify(token, config.JWT_ACCESS_SECRET);
+    const authorization = req.headers.authorization;
 
-    const userId = decoded.sub || decoded.id;
-    const tenantId = decoded.tenantId;
-
-    if (!userId) {
-      return next(new AppError("Token payload missing user identifier (sub)", 401, "INVALID_TOKEN_PAYLOAD"));
+    if (!authorization?.startsWith("Bearer ")) {
+      logger.warn({
+        ...buildLogMeta(req),
+        statusCode: 401,
+        message: "Authorization header is missing or malformed",
+      });
+      return res.status(401).json({
+        success: false,
+        message: "Authorization header is missing or malformed",
+        errorCode: "UNAUTHORIZED",
+      });
     }
 
-    if (!tenantId) {
-      return next(
-        new AppError(
-          "Token payload missing active tenantId. Please select an active tenant first.",
-          403,
-          "TENANT_CONTEXT_REQUIRED",
-        ),
-      );
+    const token = authorization.slice(7).trim();
+
+    let decodedHeader;
+    try {
+      decodedHeader = jwt.decode(token, { complete: true });
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Malformed token header",
+        errorCode: "INVALID_TOKEN",
+      });
+    }
+
+    if (!decodedHeader || decodedHeader.header?.alg !== "HS256") {
+      logger.warn({
+        ...buildLogMeta(req),
+        statusCode: 401,
+        message: `Disallowed or invalid JWT algorithm: ${decodedHeader?.header?.alg}`,
+      });
+      return res.status(401).json({
+        success: false,
+        message: "Invalid token algorithm; only HS256 is accepted",
+        errorCode: "INVALID_ALGORITHM",
+      });
+    }
+
+    let payload;
+    try {
+      payload = jwt.verify(token, config.JWT_ACCESS_SECRET, {
+        algorithms: ["HS256"],
+      });
+    } catch (err) {
+      const isExpired = err.name === "TokenExpiredError";
+      logger.warn({
+        ...buildLogMeta(req),
+        statusCode: 401,
+        message: `JWT verification failed: ${err.message}`,
+      });
+      return res.status(401).json({
+        success: false,
+        message: isExpired ? "Token has expired" : "Invalid or corrupted token",
+        errorCode: isExpired ? "TOKEN_EXPIRED" : "INVALID_TOKEN",
+      });
+    }
+
+    const userId = payload.sub || payload.userId;
+    const tenantId = payload.tenantId;
+    const role = payload.role || "member";
+
+    if (!userId || !UUID_REGEX.test(userId)) {
+      logger.warn({
+        ...buildLogMeta(req),
+        statusCode: 401,
+        message: "Token missing valid user ID (UUID) claim",
+      });
+      return res.status(401).json({
+        success: false,
+        message: "Token missing valid user ID claim",
+        errorCode: "INVALID_TOKEN_CLAIMS",
+      });
+    }
+
+    if (!tenantId || !UUID_REGEX.test(tenantId)) {
+      logger.warn({
+        ...buildLogMeta(req),
+        statusCode: 401,
+        message: "Token missing valid tenant ID (UUID) claim",
+      });
+      return res.status(401).json({
+        success: false,
+        message: "Token missing valid tenant ID claim",
+        errorCode: "INVALID_TOKEN_CLAIMS",
+      });
     }
 
     req.user = {
       id: userId,
       sub: userId,
-      tenantId: tenantId,
-      role: decoded.role || "member",
+      tenantId,
+      role,
     };
 
     next();
   } catch (error) {
-    logger.warn({
+    logger.error({
       ...buildLogMeta(req),
-      statusCode: 401,
-      message: `JWT verification failed: ${error.message}`,
+      statusCode: 500,
+      message: `Authentication error: ${error.message}`,
     });
-
-    if (error.name === "TokenExpiredError") {
-      return next(new AppError("Token has expired", 401, "TOKEN_EXPIRED"));
-    }
-    return next(new AppError("Invalid or corrupted token", 401, "INVALID_TOKEN"));
+    next(new AppError("Authentication failed", 500, "AUTH_ERROR"));
   }
 };
-
-export const isAuth = authenticate;
-export default authenticate;
-

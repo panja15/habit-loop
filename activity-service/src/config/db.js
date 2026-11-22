@@ -65,4 +65,5 @@ export const syncDB = async (options = {}) => {
   }
 };
 
+export { sequelize };
 export default sequelize;

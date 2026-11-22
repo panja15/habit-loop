@@ -2,10 +2,9 @@ import express from "express";
 
 import discovery from "./clients/consul.client.js";
 import { config } from "./config/index.js";
-import { connectDB, syncDB } from "./config/db.js";
+import sequelize, { connectDB, syncDB } from "./config/db.js";
 import AppError from "./utils/appError.js";
 import { logger, buildLogMeta } from "./utils/logger.js";
-import { eventPublisher } from "./events/eventPublisher.js";
 import {
   correlationIdMiddleware,
   requestResponseLogger,
@@ -14,17 +13,35 @@ import activityRoutes from "./routes/activity.route.js";
 
 const app = express();
 
-app.use(express.json());
+app.use(express.json({ limit: "100kb" }));
 app.use(correlationIdMiddleware);
 app.use(requestResponseLogger);
 
 // Health check endpoint
 app.get("/health", async (req, res) => {
-  res.status(200).json({ status: "ok" });
+  try {
+    await sequelize.authenticate();
+    res.status(200).json({
+      status: "ok",
+      service: config.SERVICE_NAME,
+      database: "connected",
+    });
+  } catch (error) {
+    logger.error({
+      ...buildLogMeta(req),
+      statusCode: 503,
+      message: `Health check failed: database unreachable`,
+    });
+    res.status(503).json({
+      status: "error",
+      service: config.SERVICE_NAME,
+      database: "disconnected",
+    });
+  }
 });
 
 // Mount activity routes
-app.use("/api/v1/activity-service", activityRoutes);
+app.use("/api/v1/activities", activityRoutes);
 
 // 404 handler
 app.use((req, res, next) => {
@@ -50,6 +67,10 @@ app.use((error, req, res, next) => {
     statusCode = 409;
     errorMessage = "A record with this unique identifier already exists";
     errorCode = "DUPLICATE_ENTRY";
+  } else if (error.name === "SequelizeDatabaseError") {
+    statusCode = 500;
+    errorMessage = "A database error occurred while processing your request";
+    errorCode = "DATABASE_ERROR";
   }
 
   logger.error({
@@ -72,7 +93,6 @@ if (process.env.NODE_ENV !== "test") {
     try {
       await connectDB();
       await syncDB();
-      // await eventPublisher.initRabbitMQ();
 
       server = app.listen(config.PORT, async () => {
         logger.info({
@@ -99,10 +119,11 @@ if (process.env.NODE_ENV !== "test") {
           });
         }
       });
-    } catch (startupError) {
+    } catch (error) {
       logger.error({
+        ...buildLogMeta({}),
         statusCode: 500,
-        message: `Activity Service failed to start: ${startupError.message}`,
+        message: `Failed to initialize server: ${error.message}`,
       });
       process.exit(1);
     }
@@ -110,3 +131,5 @@ if (process.env.NODE_ENV !== "test") {
 
   startServer();
 }
+
+export { app, server };

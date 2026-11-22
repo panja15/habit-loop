@@ -5,48 +5,38 @@ import {
   updateActivity,
   archiveActivity,
   upsertSchedule,
-  recordActivityLog,
-  getActivityLogs,
 } from "../services/activity.service.js";
 import { logger, buildLogMeta } from "../utils/logger.js";
 
 export const createActivityController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
     const { id: userId, tenantId } = req.user;
-
-    const result = await createActivity({
+    const activity = await createActivity({
       tenantId,
       userId,
       data: req.body,
-      correlationId,
+      correlationId: req.correlationId,
     });
 
     res.status(201).json({
       success: true,
       message: "Activity created successfully",
-      data: result,
+      data: activity,
     });
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in createActivityController: ${error.message}`,
-    });
     next(error);
   }
 };
 
 export const listActivitiesController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
-    const { id: userId, tenantId } = req.user;
-
+    const { id: userId, tenantId, role } = req.user;
     const result = await listActivities({
       tenantId,
       userId,
+      role,
       query: req.query,
-      correlationId,
+      correlationId: req.correlationId,
     });
 
     res.status(200).json({
@@ -55,176 +45,95 @@ export const listActivitiesController = async (req, res, next) => {
       pagination: result.pagination,
     });
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in listActivitiesController: ${error.message}`,
-    });
     next(error);
   }
 };
 
 export const getActivityByIdController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
-    const { tenantId } = req.user;
-    const { id: activityId } = req.params;
+    const { id } = req.params;
+    const { id: userId, tenantId, role } = req.user;
 
-    const result = await getActivityById({
+    const activity = await getActivityById({
+      id,
       tenantId,
-      activityId,
-      correlationId,
+      userId,
+      role,
+      correlationId: req.correlationId,
     });
 
     res.status(200).json({
       success: true,
-      data: result,
+      data: activity,
     });
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in getActivityByIdController: ${error.message}`,
-    });
     next(error);
   }
 };
 
 export const updateActivityController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
-    const { tenantId } = req.user;
-    const { id: activityId } = req.params;
+    const { id } = req.params;
+    const { id: userId, tenantId, role } = req.user;
 
-    const result = await updateActivity({
+    const activity = await updateActivity({
+      id,
       tenantId,
-      activityId,
+      userId,
+      role,
       data: req.body,
-      correlationId,
+      correlationId: req.correlationId,
     });
 
     res.status(200).json({
       success: true,
       message: "Activity updated successfully",
-      data: result,
+      data: activity,
     });
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in updateActivityController: ${error.message}`,
-    });
     next(error);
   }
 };
 
 export const archiveActivityController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
-    const { tenantId } = req.user;
-    const { id: activityId } = req.params;
+    const { id } = req.params;
+    const { id: userId, tenantId, role } = req.user;
 
-    const result = await archiveActivity({
+    await archiveActivity({
+      id,
       tenantId,
-      activityId,
-      correlationId,
+      userId,
+      role,
+      correlationId: req.correlationId,
     });
 
-    res.status(200).json(result);
+    res.status(204).send();
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in archiveActivityController: ${error.message}`,
-    });
     next(error);
   }
 };
 
 export const upsertScheduleController = async (req, res, next) => {
   try {
-    const correlationId = req.correlationId;
-    const { tenantId } = req.user;
     const { id: activityId } = req.params;
+    const { id: userId, tenantId, role } = req.user;
 
-    const result = await upsertSchedule({
-      tenantId,
+    const { schedule, isCreated } = await upsertSchedule({
       activityId,
-      data: req.body,
-      correlationId,
-    });
-
-    res.status(200).json({
-      success: true,
-      message: "Schedule configured successfully",
-      data: result,
-    });
-  } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in upsertScheduleController: ${error.message}`,
-    });
-    next(error);
-  }
-};
-
-export const recordLogController = async (req, res, next) => {
-  try {
-    const correlationId = req.correlationId;
-    const { id: userId, tenantId } = req.user;
-    const { id: activityId } = req.params;
-
-    const result = await recordActivityLog({
       tenantId,
       userId,
-      activityId,
+      role,
       data: req.body,
-      correlationId,
+      correlationId: req.correlationId,
     });
 
-    res.status(result.duplicate ? 200 : 201).json({
+    res.status(isCreated ? 201 : 200).json({
       success: true,
-      message: result.duplicate
-        ? "Activity log already recorded (idempotent)"
-        : "Activity log recorded successfully",
-      data: result.log,
-      event: result.event,
+      message: "Schedule configured successfully",
+      data: schedule,
     });
   } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in recordLogController: ${error.message}`,
-    });
-    next(error);
-  }
-};
-
-export const getActivityLogsController = async (req, res, next) => {
-  try {
-    const correlationId = req.correlationId;
-    const { tenantId } = req.user;
-    const { id: activityId } = req.params;
-
-    const result = await getActivityLogs({
-      tenantId,
-      activityId,
-      query: req.query,
-      correlationId,
-    });
-
-    res.status(200).json({
-      success: true,
-      data: result.items,
-      pagination: result.pagination,
-    });
-  } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: error.statusCode || 500,
-      message: `Error in getActivityLogsController: ${error.message}`,
-    });
     next(error);
   }
 };
