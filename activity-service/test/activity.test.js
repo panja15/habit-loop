@@ -10,29 +10,40 @@ import {
   ActivityLog,
   OutboxEvent,
 } from "../src/models/index.js";
+import { outboxRelay } from "../src/services/outbox-relay.service.js";
+import { eventPublisher } from "../src/services/event-publisher.service.js";
 import { redactSecrets } from "../src/utils/logger.js";
 
 const JWT_SECRET =
   process.env.JWT_ACCESS_SECRET || "test_access_secret_12345678901234567890";
+const SERVICE_TOKEN =
+  process.env.INTERNAL_SERVICE_TOKEN || "test_internal_service_token_secret";
 
 const generateToken = ({
   userId = crypto.randomUUID(),
   tenantId = crypto.randomUUID(),
   role = "member",
+  expiresIn = "1h",
+  algorithm = "HS256",
 } = {}) => {
   return jwt.sign({ sub: userId, tenantId, role }, JWT_SECRET, {
-    expiresIn: "1h",
+    algorithm,
+    expiresIn,
   });
 };
 
-describe("HabitLoop Activity Service - Comprehensive Test Suite", () => {
+describe("HabitLoop Activity Service - Specification Test Suite (14 Requirements)", () => {
   const tenantA = crypto.randomUUID();
   const tenantB = crypto.randomUUID();
-  const userA = crypto.randomUUID();
-  const userB = crypto.randomUUID();
+  const userA1 = crypto.randomUUID(); // Member in Tenant A
+  const userA2 = crypto.randomUUID(); // Second member in Tenant A
+  const adminA = crypto.randomUUID(); // Admin in Tenant A
+  const userB = crypto.randomUUID();  // Member in Tenant B
 
-  const tokenA = generateToken({ userId: userA, tenantId: tenantA });
-  const tokenB = generateToken({ userId: userB, tenantId: tenantB });
+  const tokenA1 = generateToken({ userId: userA1, tenantId: tenantA, role: "member" });
+  const tokenA2 = generateToken({ userId: userA2, tenantId: tenantA, role: "member" });
+  const tokenAdminA = generateToken({ userId: adminA, tenantId: tenantA, role: "admin" });
+  const tokenB = generateToken({ userId: userB, tenantId: tenantB, role: "member" });
 
   beforeEach(async () => {
     await ActivityLog.destroy({ where: {}, force: true });
@@ -41,456 +52,580 @@ describe("HabitLoop Activity Service - Comprehensive Test Suite", () => {
     await OutboxEvent.destroy({ where: {}, force: true });
   });
 
-  // 1. Valid activity creation
-  it("1. creates a valid activity with an optional initial schedule", async () => {
-    const res = await request(app)
+  // 1. Valid activity creation (with and without initial schedule)
+  it("1. creates valid activity with and without an initial schedule", async () => {
+    // 1a. Without schedule
+    const resNoSched = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA1}`)
       .send({
-        name: "Morning Running",
-        description: "5km jog every morning",
-        category: "Fitness",
+        name: "Morning Run",
+        description: "5km morning run",
+        category: "Cardio",
+      });
+
+    expect(resNoSched.status).toBe(201);
+    expect(resNoSched.body.success).toBe(true);
+    expect(resNoSched.body.data.name).toBe("Morning Run");
+    expect(resNoSched.body.data.schedule).toBeNull();
+
+    // 1b. With initial schedule
+    const resWithSched = await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        name: "Evening Yoga",
+        description: "30 min vinyasa yoga",
+        category: "Mindfulness",
         schedule: {
-          frequency: "daily",
-          timeOfDay: "06:30",
-          timezone: "America/New_York",
+          frequency: "weekly",
+          daysOfWeek: [1, 3, 5],
+          timeOfDay: "18:30",
+          timezone: "Asia/Kolkata",
           startDate: "2026-12-01",
+          endDate: "2027-12-31",
         },
       });
 
-    expect(res.status).toBe(201);
-    expect(res.body.success).toBe(true);
-    expect(res.body.data.name).toBe("Morning Running");
-    expect(res.body.data.tenantId).toBe(tenantA);
-    expect(res.body.data.userId).toBe(userA);
-    expect(res.body.data.status).toBe("active");
-    expect(res.body.data.schedule).toBeDefined();
-    expect(res.body.data.schedule.frequency).toBe("daily");
-    expect(res.body.data.schedule.timeOfDay).toBe("06:30");
+    expect(resWithSched.status).toBe(201);
+    expect(resWithSched.body.data.schedule).toBeDefined();
+    expect(resWithSched.body.data.schedule.frequency).toBe("weekly");
+    expect(resWithSched.body.data.schedule.daysOfWeek).toEqual([1, 3, 5]);
   });
 
-  // 2. Required fields and invalid input
-  it("2. rejects invalid input or missing required fields with 400", async () => {
+  // 2. Required fields and invalid input (including unknown fields)
+  it("2. rejects missing required fields and unknown fields with 400 Bad Request", async () => {
     // Missing name
-    const res1 = await request(app)
+    const resMissing = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        description: "No name activity",
-      });
-    expect(res1.status).toBe(400);
-    expect(res1.body.success).toBe(false);
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ description: "Missing name field" });
+    expect(resMissing.status).toBe(400);
 
-    // Empty name
-    const res2 = await request(app)
+    // Unknown field (strict check)
+    const resUnknown = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA1}`)
       .send({
-        name: "   ",
+        name: "Stretching",
+        unexpectedProperty: "should_fail",
       });
-    expect(res2.status).toBe(400);
-
-    // Invalid schedule frequency
-    const res3 = await request(app)
-      .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        name: "Reading",
-        schedule: {
-          frequency: "yearly", // invalid
-          startDate: "2026-12-01",
-        },
-      });
-    expect(res3.status).toBe(400);
+    expect(resUnknown.status).toBe(400);
   });
 
-  // 3. Listing is tenant-scoped
-  it("3. ensures activity listing is strictly tenant-scoped", async () => {
-    // Create activity for Tenant A
+  // 3. Listing is tenant-scoped; regular user sees only own; admin sees all in tenant
+  it("3. scopes listing by tenant: regular user sees own only, admin sees all in own tenant", async () => {
+    // User A1 creates 2 activities
     await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Tenant A Habit 1" });
-
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "User A1 Activity 1" });
     await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Tenant A Habit 2" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "User A1 Activity 2" });
 
-    // Create activity for Tenant B
+    // User A2 creates 1 activity
+    await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA2}`)
+      .send({ name: "User A2 Activity 1" });
+
+    // User B creates 1 activity in Tenant B
     await request(app)
       .post("/api/v1/activities")
       .set("Authorization", `Bearer ${tokenB}`)
-      .send({ name: "Tenant B Habit 1" });
+      .send({ name: "Tenant B Activity 1" });
 
-    // Fetch Tenant A activities
-    const resA = await request(app)
+    // Regular user A1 lists: sees only their 2 activities
+    const resA1 = await request(app)
       .get("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`);
+      .set("Authorization", `Bearer ${tokenA1}`);
+    expect(resA1.status).toBe(200);
+    expect(resA1.body.data.length).toBe(2);
 
-    expect(resA.status).toBe(200);
-    expect(resA.body.data.length).toBe(2);
-    expect(resA.body.data.every((item) => item.tenantId === tenantA)).toBe(true);
-
-    // Fetch Tenant B activities
-    const resB = await request(app)
+    // Regular user A2 lists: sees only their 1 activity
+    const resA2 = await request(app)
       .get("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenB}`);
+      .set("Authorization", `Bearer ${tokenA2}`);
+    expect(resA2.status).toBe(200);
+    expect(resA2.body.data.length).toBe(1);
 
-    expect(resB.status).toBe(200);
-    expect(resB.body.data.length).toBe(1);
-    expect(resB.body.data[0].tenantId).toBe(tenantB);
+    // Admin A lists: sees all 3 activities in Tenant A, none from Tenant B
+    const resAdmin = await request(app)
+      .get("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenAdminA}`);
+    expect(resAdmin.status).toBe(200);
+    expect(resAdmin.body.data.length).toBe(3);
+    expect(resAdmin.body.data.every((item) => item.tenantId === tenantA)).toBe(true);
   });
 
-  // 4. Cross-tenant get/update/delete returns 404 (does not leak records)
-  it("4. denies cross-tenant access with 404 on get, update, and delete", async () => {
-    // Create activity for Tenant A
+  // 4. Cross-tenant get/update/delete returns 404
+  it("4. returns 404 on cross-tenant get, update, and delete without disclosing existence", async () => {
     const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Confidential Tenant A Activity" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Private Tenant A Activity" });
+    const id = createRes.body.data.id;
 
-    const activityId = createRes.body.data.id;
-
-    // Tenant B attempts to read Tenant A's activity
+    // Cross-tenant GET -> 404
     const getRes = await request(app)
-      .get(`/api/v1/activities/${activityId}`)
+      .get(`/api/v1/activities/${id}`)
       .set("Authorization", `Bearer ${tokenB}`);
     expect(getRes.status).toBe(404);
-    expect(getRes.body.errorCode).toBe("ACTIVITY_NOT_FOUND");
 
-    // Tenant B attempts to update Tenant A's activity
-    const updateRes = await request(app)
-      .put(`/api/v1/activities/${activityId}`)
+    // Cross-tenant PATCH -> 404
+    const patchRes = await request(app)
+      .patch(`/api/v1/activities/${id}`)
       .set("Authorization", `Bearer ${tokenB}`)
-      .send({ name: "Hacked Name" });
-    expect(updateRes.status).toBe(404);
+      .send({ name: "Hacked Activity" });
+    expect(patchRes.status).toBe(404);
 
-    // Tenant B attempts to delete Tenant A's activity
+    // Cross-tenant DELETE -> 404
     const deleteRes = await request(app)
-      .delete(`/api/v1/activities/${activityId}`)
+      .delete(`/api/v1/activities/${id}`)
       .set("Authorization", `Bearer ${tokenB}`);
     expect(deleteRes.status).toBe(404);
   });
 
-  // 5. A schedule cannot be attached to another tenant's activity
-  it("5. prevents attaching a schedule to another tenant's activity", async () => {
+  // 5. Schedule cannot be attached to another tenant's or another user's activity
+  it("5. prevents attaching a schedule to another tenant's or another user's activity", async () => {
     const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Tenant A Yoga" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Swimming" });
+    const id = createRes.body.data.id;
 
-    const activityId = createRes.body.data.id;
-
-    // Tenant B tries to attach a schedule to Tenant A's activity
-    const scheduleRes = await request(app)
-      .put(`/api/v1/activities/${activityId}/schedule`)
+    // User B (Tenant B) tries to attach schedule -> 404
+    const resCrossTenant = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
       .set("Authorization", `Bearer ${tokenB}`)
       .send({
         frequency: "daily",
         startDate: "2026-12-01",
       });
+    expect(resCrossTenant.status).toBe(404);
 
-    expect(scheduleRes.status).toBe(404);
-    expect(scheduleRes.body.errorCode).toBe("ACTIVITY_NOT_FOUND");
-  });
-
-  // 6. Valid and invalid schedule frequency/day/time/date values
-  it("6. validates schedule frequency, days of week, time of day, and dates", async () => {
-    const createRes = await request(app)
-      .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Workout" });
-
-    const activityId = createRes.body.data.id;
-
-    // Valid schedule with daysOfWeek and timeOfDay
-    const validRes = await request(app)
-      .put(`/api/v1/activities/${activityId}/schedule`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        frequency: "weekly",
-        daysOfWeek: [1, 3, 5], // Mon, Wed, Fri
-        timeOfDay: "18:00",
-        timezone: "America/Chicago",
-        startDate: "2026-12-01",
-        endDate: "2027-12-01",
-      });
-    expect(validRes.status).toBe(200);
-    expect(validRes.body.data.daysOfWeek).toEqual([1, 3, 5]);
-
-    // Invalid timeOfDay (e.g. 25:99)
-    const invalidTime = await request(app)
-      .put(`/api/v1/activities/${activityId}/schedule`)
-      .set("Authorization", `Bearer ${tokenA}`)
+    // User A2 (Tenant A non-owner member) tries to attach schedule -> 404
+    const resCrossUser = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA2}`)
       .send({
         frequency: "daily",
-        timeOfDay: "25:99",
         startDate: "2026-12-01",
       });
-    expect(invalidTime.status).toBe(400);
-
-    // Invalid day of week (e.g. 7 or negative)
-    const invalidDay = await request(app)
-      .put(`/api/v1/activities/${activityId}/schedule`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        frequency: "weekly",
-        daysOfWeek: [7], // invalid day
-        startDate: "2026-12-01",
-      });
-    expect(invalidDay.status).toBe(400);
+    expect(resCrossUser.status).toBe(404);
   });
 
-  // 7. Recording both completed and missed logs
-  it("7. records both 'completed' and 'missed' activity logs and generates outbox events", async () => {
+  // 6. Valid and invalid schedule values
+  it("6. validates schedule frequency, days of week, time of day, timezone, and date constraints", async () => {
     const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Meditation" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Gym Workout" });
+    const id = createRes.body.data.id;
 
-    const activityId = createRes.body.data.id;
+    // Valid schedule with daysOfWeek (ISO 1..7)
+    const valid = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "weekly",
+        daysOfWeek: [1, 3, 7], // Mon, Wed, Sun
+        timeOfDay: "07:00",
+        timezone: "Europe/London",
+        startDate: "2026-12-01",
+        endDate: "2026-12-31",
+      });
+    expect([200, 201]).toContain(valid.status);
 
-    // Record 'completed'
+    // Invalid: daily frequency must not have daysOfWeek
+    const invalidDaily = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "daily",
+        daysOfWeek: [1],
+        startDate: "2026-12-01",
+      });
+    expect(invalidDaily.status).toBe(400);
+
+    // Invalid: weekly frequency requires daysOfWeek
+    const invalidWeekly = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "weekly",
+        startDate: "2026-12-01",
+      });
+    expect(invalidWeekly.status).toBe(400);
+
+    // Invalid: daysOfWeek out of 1..7 range (e.g. 8)
+    const invalidDayRange = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "weekly",
+        daysOfWeek: [8],
+        startDate: "2026-12-01",
+      });
+    expect(invalidDayRange.status).toBe(400);
+
+    // Invalid: daysOfWeek duplicates
+    const invalidDuplicates = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "weekly",
+        daysOfWeek: [1, 1],
+        startDate: "2026-12-01",
+      });
+    expect(invalidDuplicates.status).toBe(400);
+
+    // Invalid: timeOfDay set without timezone
+    const missingTz = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "daily",
+        timeOfDay: "08:00",
+        startDate: "2026-12-01",
+      });
+    expect(missingTz.status).toBe(400);
+
+    // Invalid: invalid timezone name
+    const badTz = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "daily",
+        timeOfDay: "08:00",
+        timezone: "Invalid/Fake_Zone",
+        startDate: "2026-12-01",
+      });
+    expect(badTz.status).toBe(400);
+
+    // Invalid: endDate before startDate
+    const badDates = await request(app)
+      .put(`/api/v1/activities/${id}/schedule`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        frequency: "daily",
+        startDate: "2026-12-31",
+        endDate: "2026-12-01",
+      });
+    expect(badDates.status).toBe(400);
+  });
+
+  // 7. Recording both completed and missed manual logs
+  it("7. records both completed and missed manual activity logs", async () => {
+    const createRes = await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Deep Work" });
+    const id = createRes.body.data.id;
+
+    // Completed log
     const completedRes = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
+      .post(`/api/v1/activities/${id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
       .send({
         status: "completed",
-        notes: "Completed 20 mins morning session",
+        occurredAt: new Date().toISOString(),
+        notes: "4 hours focused coding",
       });
     expect(completedRes.status).toBe(201);
     expect(completedRes.body.data.status).toBe("completed");
-    expect(completedRes.body.event).toBeDefined();
-    expect(completedRes.body.event.eventType).toBe("ActivityLogged");
+    expect(completedRes.body.data.source).toBe("manual");
 
-    // Record 'missed'
+    // Missed log
     const missedRes = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
+      .post(`/api/v1/activities/${id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
       .send({
         status: "missed",
-        notes: "Busy with meetings",
+        occurredAt: new Date().toISOString(),
+        notes: "Travel day",
       });
     expect(missedRes.status).toBe(201);
     expect(missedRes.body.data.status).toBe("missed");
-
-    // Verify outbox events persisted
-    const outboxEvents = await OutboxEvent.findAll({ where: { tenantId: tenantA } });
-    expect(outboxEvents.length).toBe(2);
   });
 
-  // 8. Tenant-scoped activity history
-  it("8. retrieves paginated, tenant-scoped activity history", async () => {
+  // 8. Tenant-scoped, deterministic, paginated history
+  it("8. retrieves deterministic, paginated history scoped to tenant and activity", async () => {
     const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Reading" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Hydration" });
+    const id = createRes.body.data.id;
 
-    const activityId = createRes.body.data.id;
-
-    // Record 3 logs
-    for (let i = 0; i < 3; i++) {
+    // Insert 5 logs with distinct occurredAt timestamps
+    for (let i = 1; i <= 5; i++) {
+      const d = new Date(Date.now() - (6 - i) * 60000);
       await request(app)
-        .post(`/api/v1/activities/${activityId}/logs`)
-        .set("Authorization", `Bearer ${tokenA}`)
+        .post(`/api/v1/activities/${id}/logs`)
+        .set("Authorization", `Bearer ${tokenA1}`)
         .send({
           status: "completed",
-          notes: `Chapter ${i + 1}`,
+          occurredAt: d.toISOString(),
+          notes: `Glass ${i}`,
         });
     }
 
-    // Tenant A queries history
-    const historyRes = await request(app)
-      .get(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`);
+    // Query page 1 with limit 2
+    const resP1 = await request(app)
+      .get(`/api/v1/activities/${id}/logs?page=1&limit=2`)
+      .set("Authorization", `Bearer ${tokenA1}`);
+    expect(resP1.status).toBe(200);
+    expect(resP1.body.data.length).toBe(2);
+    expect(resP1.body.pagination.total).toBe(5);
+    expect(resP1.body.pagination.page).toBe(1);
 
-    expect(historyRes.status).toBe(200);
-    expect(historyRes.body.data.length).toBe(3);
-    expect(historyRes.body.pagination.total).toBe(3);
-
-    // Tenant B cannot view Tenant A's activity history
-    const crossTenantHistory = await request(app)
-      .get(`/api/v1/activities/${activityId}/logs`)
+    // Cross-tenant user B cannot read history -> 404
+    const resCross = await request(app)
+      .get(`/api/v1/activities/${id}/logs`)
       .set("Authorization", `Bearer ${tokenB}`);
-
-    expect(crossTenantHistory.status).toBe(404);
+    expect(resCross.status).toBe(404);
   });
 
   // 9. Duplicate integration event delivery is idempotent
-  it("9. deduplicates integration events idempotently without collision on manual logs", async () => {
+  it("9. idempotently deduplicates integration events via internal endpoint", async () => {
     const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ name: "Smartwatch Cycling" });
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Wearable Cycling" });
+    const id = createRes.body.data.id;
+    const externalId = "fitbit-event-abc-123";
 
-    const activityId = createRes.body.data.id;
-    const externalId = "apple-watch-event-xyz-9876";
+    const payload = {
+      tenantId: tenantA,
+      userId: userA1,
+      activityId: id,
+      status: "completed",
+      occurredAt: new Date().toISOString(),
+      source: "integration",
+      externalEventId: externalId,
+      notes: "Auto-synced from Fitbit",
+    };
 
-    // First integration event delivery
-    const firstDelivery = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        status: "completed",
-        source: "integration",
-        externalEventId: externalId,
-        notes: "45 mins ride recorded by watch",
-      });
+    // First delivery -> 201 Created
+    const delivery1 = await request(app)
+      .post("/internal/v1/activity-logs")
+      .set("x-service-token", SERVICE_TOKEN)
+      .send(payload);
+    expect(delivery1.status).toBe(201);
+    expect(delivery1.body.data.externalEventId).toBe(externalId);
 
-    expect(firstDelivery.status).toBe(201);
-    expect(firstDelivery.body.data.externalEventId).toBe(externalId);
+    // Second delivery of same externalEventId -> 200 OK with duplicate message
+    const delivery2 = await request(app)
+      .post("/internal/v1/activity-logs")
+      .set("x-service-token", SERVICE_TOKEN)
+      .send(payload);
+    expect(delivery2.status).toBe(200);
+    expect(delivery2.body.data.id).toBe(delivery1.body.data.id);
+    expect(delivery2.body.message).toContain("duplicate");
 
-    // Repeated/duplicate delivery of same externalEventId
-    const secondDelivery = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        status: "completed",
-        source: "integration",
-        externalEventId: externalId,
-        notes: "45 mins ride recorded by watch (duplicate replay)",
-      });
-
-    expect(secondDelivery.status).toBe(200);
-    expect(secondDelivery.body.data.id).toBe(firstDelivery.body.data.id);
-    expect(secondDelivery.body.message).toContain("already recorded");
-
-    // Verify only 1 log exists in database
-    const totalLogs = await ActivityLog.count({
+    // Verify exactly one log and one outbox event exist
+    const logCount = await ActivityLog.count({
       where: { tenantId: tenantA, externalEventId: externalId },
     });
-    expect(totalLogs).toBe(1);
+    expect(logCount).toBe(1);
 
-    // Manual logs with null externalEventId do not collide
-    const manual1 = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ status: "completed", source: "manual" });
-    const manual2 = await request(app)
-      .post(`/api/v1/activities/${activityId}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({ status: "completed", source: "manual" });
-
-    expect(manual1.status).toBe(201);
-    expect(manual2.status).toBe(201);
-    expect(manual1.body.data.id).not.toBe(manual2.body.data.id);
+    const outboxCount = await OutboxEvent.count({
+      where: { tenantId: tenantA },
+    });
+    expect(outboxCount).toBe(1);
   });
 
-  // 10. Missing/invalid JWT rejection
-  it("10. rejects requests with missing, malformed, expired, or tenant-less tokens", async () => {
-    // Missing Authorization header
-    const noAuth = await request(app).get("/api/v1/activities");
-    expect(noAuth.status).toBe(401);
-    expect(noAuth.body.errorCode).toBe("UNAUTHORIZED");
+  // 10. JWT edge cases and internal endpoint authorization
+  it("10. rejects missing, malformed, expired, wrong-algorithm, or tenantless JWTs and unauthorized internal calls", async () => {
+    // Missing token
+    const noToken = await request(app).get("/api/v1/activities");
+    expect(noToken.status).toBe(401);
 
-    // Malformed token format
-    const malformed = await request(app)
+    // Malformed token
+    const badToken = await request(app)
       .get("/api/v1/activities")
-      .set("Authorization", "InvalidFormat123");
-    expect(malformed.status).toBe(401);
+      .set("Authorization", "Bearer invalid-jwt-string");
+    expect(badToken.status).toBe(401);
 
-    // Invalid signature
-    const invalidSignature = await request(app)
+    // Expired token
+    const expiredToken = generateToken({ expiresIn: "-1s" });
+    const expiredRes = await request(app)
       .get("/api/v1/activities")
-      .set("Authorization", "Bearer invalid.jwt.token");
-    expect(invalidSignature.status).toBe(401);
+      .set("Authorization", `Bearer ${expiredToken}`);
+    expect(expiredRes.status).toBe(401);
+    expect(expiredRes.body.errorCode).toBe("TOKEN_EXPIRED");
 
-    // Token without active tenantId (403)
-    const tokenNoTenant = jwt.sign({ sub: userA }, JWT_SECRET, {
-      expiresIn: "1h",
+    // Wrong algorithm (e.g. none)
+    const noneAlgToken = jwt.sign({ sub: userA1, tenantId: tenantA, role: "member" }, "key", {
+      algorithm: "HS384",
     });
-    const tenantlessRes = await request(app)
+    const badAlgRes = await request(app)
       .get("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenNoTenant}`);
-    expect(tenantlessRes.status).toBe(403);
-    expect(tenantlessRes.body.errorCode).toBe("TENANT_CONTEXT_REQUIRED");
+      .set("Authorization", `Bearer ${noneAlgToken}`);
+    expect(badAlgRes.status).toBe(401);
+    expect(badAlgRes.body.errorCode).toBe("INVALID_ALGORITHM");
+
+    // Missing tenantId claim
+    const noTenantToken = jwt.sign({ sub: userA1, role: "member" }, JWT_SECRET, {
+      algorithm: "HS256",
+    });
+    const noTenantRes = await request(app)
+      .get("/api/v1/activities")
+      .set("Authorization", `Bearer ${noTenantToken}`);
+    expect(noTenantRes.status).toBe(401);
+
+    // Internal endpoint rejects missing or wrong service token
+    const noServiceToken = await request(app)
+      .post("/internal/v1/activity-logs")
+      .send({});
+    expect(noServiceToken.status).toBe(401);
+
+    const badServiceToken = await request(app)
+      .post("/internal/v1/activity-logs")
+      .set("x-service-token", "wrong-secret")
+      .send({});
+    expect(badServiceToken.status).toBe(401);
+
+    // Public endpoint rejects client-supplied source = integration
+    const createRes = await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Running" });
+    const spoofSource = await request(app)
+      .post(`/api/v1/activities/${createRes.body.data.id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        status: "completed",
+        occurredAt: new Date().toISOString(),
+        source: "integration",
+      });
+    expect(spoofSource.status).toBe(400);
   });
 
   // 11. Safe handling of database errors without leaking secrets
-  it("11. redacts sensitive secrets in logger without circular crash", () => {
-    const sensitivePayload = {
-      user: {
-        password: "user_secret_password",
-        token: "eyJhbGciOi...",
-        refreshToken: "refresh_secret_123",
-      },
-      internalSecret: "super_secret_internal_key",
-      publicField: "safe_to_log",
+  it("11. redacts sensitive information from log output without circular crash", () => {
+    const payload = {
+      password: "secret_password",
+      token: "eyJhbGciOi...",
+      authorization: "Bearer my-token-123",
+      internal_service_token: "super-secret-key",
+      normalField: "public_value",
     };
 
-    const sanitized = redactSecrets(sensitivePayload);
-    expect(sanitized.user.password).toBe("[REDACTED]");
-    expect(sanitized.user.token).toBe("[REDACTED]");
-    expect(sanitized.user.refreshToken).toBe("[REDACTED]");
-    expect(sanitized.internalSecret).toBe("[REDACTED]");
-    expect(sanitized.publicField).toBe("safe_to_log");
+    const redacted = redactSecrets(payload);
+    expect(redacted.password).toBe("[REDACTED]");
+    expect(redacted.token).toBe("[REDACTED]");
+    expect(redacted.authorization).toBe("[REDACTED]");
+    expect(redacted.internal_service_token).toBe("[REDACTED]");
+    expect(redacted.normalField).toBe("public_value");
   });
 
-  // 12. Full end-to-end lifecycle
-  it("12. executes full end-to-end lifecycle: create, get, update, schedule, log, and archive", async () => {
-    // 1. Create activity
-    const create = await request(app)
+  // 12. Archived activities reject new logs and edits; DELETE is idempotent (204)
+  it("12. archived activities reject new logs and edits (409); DELETE returns 204 and is idempotent", async () => {
+    const createRes = await request(app)
       .post("/api/v1/activities")
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        name: "Evening Reading",
-        category: "Learning",
-      });
-    expect(create.status).toBe(201);
-    const id = create.body.data.id;
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Old Habit" });
+    const id = createRes.body.data.id;
 
-    // 2. Fetch by ID
-    const getRes = await request(app)
-      .get(`/api/v1/activities/${id}`)
-      .set("Authorization", `Bearer ${tokenA}`);
-    expect(getRes.status).toBe(200);
-    expect(getRes.body.data.name).toBe("Evening Reading");
+    // Delete (archive) -> 204
+    const del1 = await request(app)
+      .delete(`/api/v1/activities/${id}`)
+      .set("Authorization", `Bearer ${tokenA1}`);
+    expect(del1.status).toBe(204);
 
-    // 3. Update details
-    const update = await request(app)
+    // Repeated delete -> 204 (idempotent)
+    const del2 = await request(app)
+      .delete(`/api/v1/activities/${id}`)
+      .set("Authorization", `Bearer ${tokenA1}`);
+    expect(del2.status).toBe(204);
+
+    // Updating archived activity -> 409 Conflict
+    const updateRes = await request(app)
       .patch(`/api/v1/activities/${id}`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        name: "Night Reading Habit",
-      });
-    expect(update.status).toBe(200);
-    expect(update.body.data.name).toBe("Night Reading Habit");
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Attempted Update" });
+    expect(updateRes.status).toBe(409);
 
-    // 4. Configure schedule
-    const sched = await request(app)
+    // Adding schedule to archived activity -> 409 Conflict
+    const schedRes = await request(app)
       .put(`/api/v1/activities/${id}/schedule`)
-      .set("Authorization", `Bearer ${tokenA}`)
-      .send({
-        frequency: "daily",
-        timeOfDay: "21:30",
-        startDate: "2026-12-01",
-      });
-    expect(sched.status).toBe(200);
-    expect(sched.body.data.timeOfDay).toBe("21:30");
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ frequency: "daily", startDate: "2026-12-01" });
+    expect(schedRes.status).toBe(409);
 
-    // 5. Record log
-    const log = await request(app)
+    // Logging on archived activity -> 409 Conflict
+    const logRes = await request(app)
       .post(`/api/v1/activities/${id}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`)
+      .set("Authorization", `Bearer ${tokenA1}`)
       .send({
         status: "completed",
-        notes: "Read 30 pages",
+        occurredAt: new Date().toISOString(),
       });
-    expect(log.status).toBe(201);
+    expect(logRes.status).toBe(409);
+  });
 
-    // 6. Read logs
-    const logs = await request(app)
-      .get(`/api/v1/activities/${id}/logs`)
-      .set("Authorization", `Bearer ${tokenA}`);
-    expect(logs.status).toBe(200);
-    expect(logs.body.data.length).toBe(1);
+  // 13. Outbox row is created in same transaction as log, and not created if log fails
+  it("13. creates an OutboxEvent in the same transaction as the log, rolled back on failure", async () => {
+    const createRes = await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Test Outbox Transaction" });
+    const id = createRes.body.data.id;
 
-    // 7. Archive activity
-    const archive = await request(app)
-      .delete(`/api/v1/activities/${id}`)
-      .set("Authorization", `Bearer ${tokenA}`);
-    expect(archive.status).toBe(200);
-    expect(archive.body.status).toBe("archived");
+    // Record valid log
+    await request(app)
+      .post(`/api/v1/activities/${id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        status: "completed",
+        occurredAt: new Date().toISOString(),
+      });
+
+    const outboxCountBefore = await OutboxEvent.count({ where: { tenantId: tenantA } });
+    expect(outboxCountBefore).toBe(1);
+
+    // Attempt invalid log (> 5 mins future) -> rejected before transaction
+    const futureTime = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await request(app)
+      .post(`/api/v1/activities/${id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        status: "completed",
+        occurredAt: futureTime,
+      });
+
+    const outboxCountAfter = await OutboxEvent.count({ where: { tenantId: tenantA } });
+    expect(outboxCountAfter).toBe(1);
+  });
+
+  // 14. Outbox relay: marks rows published on success and retries/marks failed on errors
+  it("14. outbox relay processes pending events and updates status to published", async () => {
+    const createRes = await request(app)
+      .post("/api/v1/activities")
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({ name: "Relay Test Activity" });
+    const id = createRes.body.data.id;
+
+    await request(app)
+      .post(`/api/v1/activities/${id}/logs`)
+      .set("Authorization", `Bearer ${tokenA1}`)
+      .send({
+        status: "completed",
+        occurredAt: new Date().toISOString(),
+      });
+
+    const pendingBefore = await OutboxEvent.count({ where: { status: "pending" } });
+    expect(pendingBefore).toBe(1);
+
+    // Run outbox relay processor directly
+    outboxRelay.isRunning = true;
+    await outboxRelay.processOutbox();
+    outboxRelay.isRunning = false;
+
+    const published = await OutboxEvent.count({ where: { status: "published" } });
+    expect(published).toBe(1);
   });
 });

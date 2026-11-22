@@ -1,86 +1,27 @@
-# HabitLoop — Activity Service
+# HabitLoop Activity Service
 
-## 1. Service Purpose
-The **Activity Service** is a core microservice in the HabitLoop multi-tenant platform responsible for:
-- Managing user habits/activities (creation, retrieval, updates, soft archiving).
-- Configuring habit schedules (frequency: `daily`, `weekly`, `custom`, days of week, start/end dates, reminder times).
-- Recording completed and missed activity logs.
-- Tracking activity history with date filtering and pagination.
-- Strictly enforcing application-level multi-tenancy and data isolation per tenant and user.
-- Exposing a `/health` endpoint for database and service readiness checks.
+The **Activity Service** is the single source of truth for activities, schedules, and activity logs (both manual and wearable/partner integrations) in the HabitLoop platform.
 
 ---
 
-## 2. Technology Stack
-- **Runtime:** Node.js (v20+)
-- **Framework:** Express.js (v5)
-- **Module System:** JavaScript ES Modules (`"type": "module"`)
-- **ORM:** Sequelize (v6)
-- **Database:** PostgreSQL (`habitloop_activities` / Supabase schema isolation)
-- **Validation:** Zod schemas
-- **Authentication:** JWT (JSON Web Tokens)
-- **Logging:** Winston structured logger with automatic secret redaction
-- **Service Discovery:** HashiCorp Consul
-- **Testing:** Vitest & Supertest
+## 1. Responsibilities & Boundaries
+
+- **Activities (Habits)**: Manage activity lifecycle (`active`, `archived`), names, categories, and descriptions.
+- **Schedules**: Enforce exactly one schedule per activity (daily, weekly, or custom weekdays) with 24-hour wall-clock times and IANA timezones.
+- **Activity Logs**: Authoritative record of completed or missed activities. Supports manual user logs and service-to-service integration event logs.
+- **Deduplication**: Idempotent processing of external integration events via `(tenantId, source, externalEventId)`.
+- **Transactional Outbox & Event Publishing**: Writes `ActivityLogged` domain events to an outbox table in the same transaction as the log entry, dispatched asynchronously via an outbox relay to RabbitMQ or a local development logger adapter.
+- **Multi-Tenant Security**: Strict tenant isolation across all endpoints. Regular `member` users only see their own activities; `admin` users can see all activities in their own tenant. Cross-tenant access always returns `404 Not Found`.
 
 ---
 
-## 3. Directory Structure
-Following the architecture of `user-service`:
+## 2. Environment Variables
 
-```text
-activity-service/
-├── src/
-│   ├── clients/
-│   │   └── consul.client.js
-│   ├── config/
-│   │   ├── database.js
-│   │   └── index.js
-│   ├── controllers/
-│   │   ├── habit.controller.js
-│   │   ├── habit-schedule.controller.js
-│   │   └── activity-log.controller.js
-│   ├── middlewares/
-│   │   ├── auth.middleware.js
-│   │   ├── correlationId.middleware.js
-│   │   └── validate.middleware.js
-│   ├── models/
-│   │   ├── index.js
-│   │   ├── habit.model.js
-│   │   ├── habit-schedule.model.js
-│   │   └── activity-log.model.js
-│   ├── routes/
-│   │   ├── habit.routes.js
-│   │   └── activity-log.routes.js
-│   ├── schema/
-│   │   ├── habit.schema.js
-│   │   ├── habit-schedule.schema.js
-│   │   └── activity-log.schema.js
-│   ├── services/
-│   │   ├── habit.service.js
-│   │   ├── habit-schedule.service.js
-│   │   └── activity-log.service.js
-│   ├── utils/
-│   │   ├── appError.js
-│   │   └── logger.js
-│   └── app.js
-├── test/
-│   ├── habit-service.test.js
-│   └── setup.js
-├── .env.example
-├── .env.development
-├── package.json
-└── README.md
-```
-
----
-
-## 4. Environment Variables
-Copy `.env.example` to `.env.development`:
+Create a `.env.development` or `.env` file based on the following template (placeholders only):
 
 ```env
-PORT=3002
 NODE_ENV=development
+PORT=3002
 
 SERVICE_NAME=activity-service
 SERVICE_HOST=localhost
@@ -95,223 +36,251 @@ HEALTH_CHECK_INTERVAL=10s
 
 DB_HOST=localhost
 DB_PORT=5432
-DB_NAME=habitloop_activities
+DB_NAME=postgres
 DB_USER=postgres
 DB_PASSWORD=your_db_password
 DB_SCHEMA=activity_schema
 
-JWT_ACCESS_SECRET=replace_with_long_random_secret
-JWT_INTERNAL_SECRET=replace_with_another_long_random_secret
+JWT_ACCESS_SECRET=your_jwt_access_secret_min_32_characters
+JWT_INTERNAL_SECRET=your_jwt_internal_secret_min_32_characters
 
+# Internal Service-to-Service Credential (used for /internal/v1/* ingestion)
+INTERNAL_SERVICE_TOKEN=your_internal_service_token_secret
+
+# Message Broker Configuration
 RABBITMQ_URL=amqp://localhost:5672
 EXCHANGE_NAME=activity.exchange
 ```
 
 ---
 
-## 5. Database Models & Relationships
+## 3. Database & Table Setup
 
-### Habits (`habits`)
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | UUID | Primary Key | Auto-generated UUIDv4 |
-| `tenantId` | UUID | NOT NULL, Indexed | Tenant workspace identifier |
-| `userId` | UUID | NOT NULL, Indexed | Creator / owner user identifier |
-| `name` | STRING | NOT NULL | Habit name |
-| `description`| TEXT | Nullable | Habit description |
-| `status` | ENUM | active, archived | Default: `active` |
-| `createdAt` | DATE | Automatic | Timestamp |
-| `updatedAt` | DATE | Automatic | Timestamp |
+The service uses PostgreSQL with Sequelize ORM. Tables are tenant-isolated and stored within the schema defined by `DB_SCHEMA` (`activity_schema`):
 
-### Habit Schedules (`habit_schedules`)
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | UUID | Primary Key | Auto-generated UUIDv4 |
-| `habitId` | UUID | NOT NULL, Indexed | References `habits(id)` |
-| `frequency` | ENUM | daily, weekly, custom | Frequency rule |
-| `daysOfWeek` | JSONB | Nullable | Array of days `[0..6]` (0=Sun, 6=Sat) |
-| `startDate` | DATEONLY | NOT NULL | YYYY-MM-DD |
-| `endDate` | DATEONLY | Nullable | YYYY-MM-DD |
-| `reminderTime`| TIME | Nullable | HH:mm or HH:mm:ss |
-| `createdAt` | DATE | Automatic | Timestamp |
-| `updatedAt` | DATE | Automatic | Timestamp |
+- `activities`: Core activity entities (`id`, `tenant_id`, `user_id`, `name`, `description`, `category`, `status`).
+- `activity_schedules`: Exactly one schedule per activity (`activity_id` is unique).
+- `activity_logs`: Historical completion/missed records with partial unique index on `(tenant_id, source, external_event_id)` where `source = 'integration'`.
+- `outbox_events`: Transactional outbox table (`status: pending|published|failed`, `payload`, `attempts`, `last_error`).
 
-### Activity Logs (`activity_logs`)
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | UUID | Primary Key | Auto-generated UUIDv4 |
-| `tenantId` | UUID | NOT NULL, Indexed | Tenant workspace identifier |
-| `habitId` | UUID | NOT NULL, Indexed | References `habits(id)` |
-| `userId` | UUID | NOT NULL, Indexed | User identifier |
-| `activityDate`| DATEONLY | NOT NULL | YYYY-MM-DD |
-| `status` | ENUM | completed, missed | Log status |
-| `completedAt` | DATE | Nullable | Timestamp if completed, null if missed |
-| `source` | ENUM | manual, wearable | Default: `manual` |
-| `createdAt` | DATE | Automatic | Timestamp |
-| `updatedAt` | DATE | Automatic | Timestamp |
-
-### Unique Constraints
-- `(tenantId, habitId, activityDate)`: Unique constraint ensures duplicate logs cannot be submitted for the same habit on the same day.
+### Table Synchronization
+In development, tables are automatically initialized and synchronized on startup via `syncDB()` without destroying existing production data:
+```bash
+npm run dev
+```
 
 ---
 
-## 6. API Endpoints
-
-### Habit Management
-- `POST /api/v1/activities`: Create habit.
-- `GET /api/v1/activities`: List authenticated user's habits (supports pagination & status filter).
-- `GET /api/v1/activities/:id`: Retrieve habit with schedules and recent logs.
-- `PUT /api/v1/activities/:id`: Update habit details.
-- `DELETE /api/v1/activities/:id`: Soft archive habit (`status: "archived"`).
-
-### Schedule Management
-- `POST /api/v1/activities/:id/schedules`: Create schedule for habit.
-- `GET /api/v1/activities/:id/schedules`: List schedules for habit.
-- `PUT /api/v1/activities/:id/schedules/:scheduleId`: Update specific schedule.
-- `DELETE /api/v1/activities/:id/schedules/:scheduleId`: Delete specific schedule.
-
-### Activity Logs
-- `POST /api/v1/activities/:id/logs`: Record completed or missed activity log.
-- `GET /api/v1/activities/:id/logs`: Retrieve activity log history (supports `startDate`, `endDate`, `status`, `source`, `page`, `limit`).
-
-### Health Check
-- `GET /health`: Returns service and database connectivity status.
-
----
-
-## 7. Multi-Tenancy & Security
-1. **JWT Verification:** Authenticates Bearer tokens using `JWT_ACCESS_SECRET`.
-2. **Context Derivation:** Strictly derives `userId` (from `sub`) and `tenantId` (from `tenantId`) from the verified token. Request body `tenantId` or `userId` parameters are completely ignored.
-3. **Query Scoping:** Every single query incorporates `{ tenantId, userId }`.
-4. **Information Leakage Prevention:** Querying or updating another user's or another tenant's record yields `404 Not Found` with `NOT_FOUND`.
-
----
-
-## 8. Local Setup & Run Commands
+## 4. Install & Run Commands
 
 ```bash
-# 1. Install dependencies
+# Install dependencies
 npm install
 
-# 2. Run in development mode
+# Run in development mode (with nodemon and .env.development)
 npm run dev
 
-# 3. Run production mode
+# Run in production mode
 npm start
 
-# 4. Run automated test suite
+# Run automated tests
 npm test
 ```
 
 ---
 
-## 9. Git Bash-Compatible cURL Examples
+## 5. API Endpoints
 
-Replace `$TOKEN` with your valid JWT access token and `$GATEWAY_URL` with `http://localhost:3000` (or `http://localhost:3002` if calling directly).
+### 5.1 Habit / Activity Management
 
-### 1. Create Habit
-```bash
-curl -X POST http://localhost:3000/api/v1/activities \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Daily Meditation",
-    "description": "15 minutes mindfulness breathing"
-  }'
-```
-
-### 2. List Habits
-```bash
-curl -X GET "http://localhost:3000/api/v1/activities?page=1&limit=20&status=active" \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-### 3. Get Habit by ID
-```bash
-curl -X GET http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001 \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-### 4. Update Habit
-```bash
-curl -X PUT http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001 \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "name": "Mindful Meditation & Yoga",
-    "description": "20 minutes mindfulness meditation and yoga"
-  }'
-```
-
-### 5. Archive Habit
-```bash
-curl -X DELETE http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001 \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-### 6. Create Schedule
-```bash
-curl -X POST http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001/schedules \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
+#### Create Activity
+`POST /api/v1/activities` (JWT required)
+```json
+// Request Body
+{
+  "name": "Morning Running",
+  "description": "5km run around the park",
+  "category": "Fitness",
+  "schedule": {
     "frequency": "weekly",
     "daysOfWeek": [1, 3, 5],
-    "startDate": "2026-12-01",
-    "endDate": "2027-12-01",
-    "reminderTime": "07:30"
-  }'
+    "timeOfDay": "06:30",
+    "timezone": "America/New_York",
+    "startDate": "2026-12-01"
+  }
+}
+
+// Response (201 Created)
+{
+  "success": true,
+  "message": "Activity created successfully",
+  "data": {
+    "id": "729a0bf4-cb49-4a4b-b566-24d144dcfb0d",
+    "tenantId": "ff4600c6-f590-44c2-b385-b2ce8f14d440",
+    "userId": "5626d7a4-74d1-4e41-83b0-b8748cbb986e",
+    "name": "Morning Running",
+    "description": "5km run around the park",
+    "category": "Fitness",
+    "status": "active",
+    "schedule": {
+      "frequency": "weekly",
+      "daysOfWeek": [1, 3, 5],
+      "timeOfDay": "06:30",
+      "timezone": "America/New_York",
+      "startDate": "2026-12-01"
+    }
+  }
+}
 ```
 
-### 7. Update Schedule
-```bash
-curl -X PUT http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001/schedules/00000000-0000-0000-0000-000000000002 \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "reminderTime": "08:00"
-  }'
+#### List Activities
+`GET /api/v1/activities?page=1&limit=20&status=active` (JWT required)
+```json
+// Response (200 OK)
+{
+  "success": true,
+  "data": [ ... ],
+  "pagination": {
+    "total": 1,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 1
+  }
+}
 ```
 
-### 8. Record Completed Activity
-```bash
-curl -X POST http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001/logs \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "status": "completed",
-    "activityDate": "2026-11-22",
-    "source": "manual"
-  }'
+#### Get Activity by ID
+`GET /api/v1/activities/:id` (JWT required)
+
+#### Update Activity
+`PATCH /api/v1/activities/:id` (JWT required)
+```json
+// Request Body
+{
+  "name": "Morning Jogging",
+  "category": "Cardio"
+}
 ```
 
-### 9. Record Missed Activity
-```bash
-curl -X POST http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001/logs \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "status": "missed",
-    "activityDate": "2026-11-23"
-  }'
+#### Archive Activity (Soft Delete)
+`DELETE /api/v1/activities/:id` (JWT required)
+- Returns `204 No Content`
+- Idempotent: sets `status = 'archived'`
+
+---
+
+### 5.2 Schedule Configuration
+
+#### Configure Single Schedule
+`PUT /api/v1/activities/:id/schedule` (JWT required)
+- Replaces or creates the single schedule attached to the activity.
+```json
+// Request Body
+{
+  "frequency": "custom",
+  "daysOfWeek": [2, 4, 6],
+  "timeOfDay": "18:00",
+  "timezone": "Europe/London",
+  "startDate": "2026-12-01",
+  "endDate": "2027-12-31"
+}
 ```
 
-### 10. Retrieve Activity History
-```bash
-curl -X GET "http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001/logs?startDate=2026-11-01&endDate=2026-11-30&page=1&limit=20" \
-  -H "Authorization: Bearer $TOKEN"
+---
+
+### 5.3 Activity Logs
+
+#### Record Manual Activity Log
+`POST /api/v1/activities/:id/logs` (JWT required)
+```json
+// Request Body
+{
+  "status": "completed",
+  "occurredAt": "2026-11-23T06:30:00.000Z",
+  "notes": "Great morning run"
+}
 ```
 
-### 11. Attempt Unauthorized Access (No Token)
-```bash
-curl -X GET http://localhost:3000/api/v1/activities
-# Expected: 401 Unauthorized
+#### Retrieve Activity History
+`GET /api/v1/activities/:id/logs?page=1&limit=20&status=completed` (JWT required)
+
+---
+
+### 5.4 Internal Ingestion (Service-to-Service)
+
+#### Ingest Integration Event
+`POST /internal/v1/activity-logs`
+- Header: `x-service-token: <INTERNAL_SERVICE_TOKEN>`
+- Never exposed through public API Gateway.
+- Idempotent: replaying the same `externalEventId` returns `200 OK` with the existing log and generates **no duplicate outbox event**.
+```json
+// Request Body
+{
+  "tenantId": "ff4600c6-f590-44c2-b385-b2ce8f14d440",
+  "userId": "5626d7a4-74d1-4e41-83b0-b8748cbb986e",
+  "activityId": "729a0bf4-cb49-4a4b-b566-24d144dcfb0d",
+  "status": "completed",
+  "occurredAt": "2026-11-23T06:30:00.000Z",
+  "source": "integration",
+  "externalEventId": "garmin-fit-sync-987654",
+  "notes": "Imported from Garmin Connect"
+}
 ```
 
-### 12. Attempt Cross-Tenant Access
-```bash
-# Using a token issued for Tenant B to read Tenant A's record ID:
-curl -X GET http://localhost:3000/api/v1/activities/00000000-0000-0000-0000-000000000001 \
-  -H "Authorization: Bearer $TENANT_B_TOKEN"
-# Expected: 404 Not Found (Record does not exist within Tenant B)
+---
+
+## 6. Schedule Semantics
+
+- **Frequencies**: `daily`, `weekly`, `custom`.
+- **ISO Weekdays (`daysOfWeek`)**: `1 = Monday, 2 = Tuesday, ..., 7 = Sunday`.
+  - For `daily`: must be null or omitted.
+  - For `weekly` and `custom`: required array of unique integers within `1..7`.
+- **Time of Day (`timeOfDay`)**: 24-hour wall-clock format `HH:mm`.
+- **Timezone (`timezone`)**: Valid IANA timezone name (e.g. `America/New_York`, `Asia/Kolkata`). Required whenever `timeOfDay` is set.
+- **Date Constraints**: `startDate` is required (YYYY-MM-DD); `endDate` must be on or after `startDate`.
+
+---
+
+## 7. Event Publishing & Outbox Relay
+
+When an activity log is saved (manual or integration), an `OutboxEvent` row is inserted inside the same database transaction with payload:
+```json
+{
+  "eventId": "uuid-v4",
+  "eventType": "ActivityLogged",
+  "tenantId": "uuid",
+  "activityId": "uuid",
+  "userId": "uuid",
+  "logId": "uuid",
+  "status": "completed",
+  "occurredAt": "2026-11-23T06:30:00.000Z",
+  "source": "manual"
+}
 ```
+
+- **Outbox Relay**: A background interval poller (`outboxRelay`) checks for `pending` rows, invokes `eventPublisher.publish()`, and marks rows `published`. If publishing fails repeatedly, it marks them `failed` after 5 attempts.
+- **Broker Adapter**: Publishes to RabbitMQ topic exchange (`activity.exchange`) when connected, and falls back to `LocalLogPublisher` (structured logger) in local development mode without a running message broker.
+
+---
+
+## 8. Test Execution & Coverage
+
+Run the test suite:
+```bash
+npm test
+```
+All 14 automated specification tests cover:
+1. Valid activity creation (with & without initial schedule)
+2. Input validation & strict rejection of unexpected fields
+3. Tenant isolation & role rules (regular user vs tenant admin)
+4. Cross-tenant 404 responses
+5. Schedule isolation across tenants and non-owning users
+6. Frequency, weekday (1..7), time, timezone, and date range validation
+7. Completed and missed manual log recording
+8. Deterministic paginated history
+9. Idempotent integration event deduplication
+10. JWT security: missing, malformed, expired, wrong-algorithm, tenantless tokens, and unauthorized service token
+11. Secret redaction in logger without circular reference errors
+12. Archived activities rejecting mutations & idempotent delete (204)
+13. Outbox transaction atomicity
+14. Outbox relay event publishing and state transitions

@@ -11,6 +11,7 @@ export default defineConfig({
       PORT: "3092",
       JWT_ACCESS_SECRET: "test_access_secret_12345678901234567890",
       JWT_INTERNAL_SECRET: "test_internal_secret_12345678901234567890",
+      INTERNAL_SERVICE_TOKEN: "test_internal_service_token_secret",
     },
     setupFiles: ["./test/setup.js"],
     threads: false,
