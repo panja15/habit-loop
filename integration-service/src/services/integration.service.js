@@ -1,4 +1,4 @@
-import { Integration, IntegrationLink } from "../models/index.js";
+import { Integration, IntegrationLink, ReceivedEvent } from "../models/index.js";
 import AppError from "../utils/appError.js";
 import {
   generateWebhookSecret,
@@ -138,6 +138,7 @@ export class IntegrationService {
 
     const newPlaintextSecret = generateWebhookSecret();
     integration.webhookSecretEncrypted = encryptSecret(newPlaintextSecret);
+    integration.secretLastRotatedAt = new Date();
     await integration.save();
 
     return { webhookSecret: newPlaintextSecret };
@@ -192,10 +193,13 @@ export class IntegrationService {
     }
 
     const link = await IntegrationLink.create({
+      tenantId,
+      userId,
       integrationId,
       activityId,
       externalAccountId,
       eventType,
+      status: "active",
     });
 
     return link;
@@ -214,7 +218,7 @@ export class IntegrationService {
     }
 
     const links = await IntegrationLink.findAll({
-      where: { integrationId },
+      where: { integrationId, tenantId },
       order: [["createdAt", "ASC"]],
     });
 
@@ -234,7 +238,7 @@ export class IntegrationService {
     }
 
     const link = await IntegrationLink.findOne({
-      where: { id: linkId, integrationId },
+      where: { id: linkId, integrationId, tenantId },
     });
 
     if (!link) {
@@ -244,6 +248,40 @@ export class IntegrationService {
     await link.destroy();
 
     return { message: "Link removed successfully" };
+  }
+
+  /**
+   * Get paginated received events for an integration (excluding rawPayload).
+   */
+  async getEvents({ tenantId, userId, integrationId, page = 1, limit = 20 }) {
+    const integration = await Integration.findOne({
+      where: { id: integrationId, tenantId, userId },
+    });
+
+    if (!integration) {
+      throw new AppError("Integration not found", 404, "INTEGRATION_NOT_FOUND");
+    }
+
+    const offset = (Math.max(1, page) - 1) * Math.min(100, Math.max(1, limit));
+    const pageLimit = Math.min(100, Math.max(1, limit));
+
+    const { count, rows } = await ReceivedEvent.findAndCountAll({
+      where: { integrationId, tenantId },
+      attributes: { exclude: ["rawPayload"] },
+      order: [
+        ["receivedAt", "DESC"],
+        ["id", "DESC"],
+      ],
+      offset,
+      limit: pageLimit,
+    });
+
+    return {
+      total: count,
+      page: Number(page),
+      limit: pageLimit,
+      events: rows,
+    };
   }
 }
 

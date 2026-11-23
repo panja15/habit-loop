@@ -12,11 +12,16 @@ export const handleWebhookController = async (req, res, next) => {
       rawPayload,
     });
 
-    // If deduplicated or ignored, return 200; if newly accepted, return 202
-    const statusCode = result.deduplicated || result.ignored ? 200 : 202;
+    // 422 if rejected (no link), 200 if duplicate, 202 if accepted
+    let statusCode = 202;
+    if (result.rejected) {
+      statusCode = 422;
+    } else if (result.deduplicated) {
+      statusCode = 200;
+    }
 
     res.status(statusCode).json({
-      success: true,
+      success: !result.rejected,
       ...result,
     });
   } catch (error) {

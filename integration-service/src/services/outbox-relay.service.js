@@ -54,11 +54,12 @@ export class OutboxRelay {
             publishedAt: new Date(),
           });
 
-          // Mark corresponding received_event as processed if present
-          if (event.payload?.receivedEventId) {
+          // Mark corresponding received_event as published
+          const eventId = event.payload?.eventId || event.aggregateId;
+          if (eventId) {
             await ReceivedEvent.update(
-              { status: "processed", processedAt: new Date() },
-              { where: { id: event.payload.receivedEventId } },
+              { status: "published", publishedAt: new Date() },
+              { where: { id: eventId } },
             ).catch(() => {});
           }
         } catch (publishError) {
@@ -76,10 +77,14 @@ export class OutboxRelay {
               eventId: event.id,
             });
 
-            if (event.payload?.receivedEventId) {
+            const eventId = event.payload?.eventId || event.aggregateId;
+            if (eventId) {
               await ReceivedEvent.update(
-                { status: "failed", errorReason: publishError.message.slice(0, 500) },
-                { where: { id: event.payload.receivedEventId } },
+                {
+                  status: "publish_failed",
+                  failureReason: publishError.message.slice(0, 500),
+                },
+                { where: { id: eventId } },
               ).catch(() => {});
             }
           }

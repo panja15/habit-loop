@@ -19,6 +19,7 @@ import {
   createLinkController,
   listLinksController,
   deleteLinkController,
+  getEventsController,
 } from "../controllers/integration.controller.js";
 
 const router = express.Router();
@@ -82,6 +83,13 @@ router.delete(
   "/:id/links/:linkId",
   validate(linkParamsSchema, "params"),
   deleteLinkController,
+);
+
+// Paginated received events
+router.get(
+  "/:id/events",
+  validate(integrationIdParamSchema, "params"),
+  getEventsController,
 );
 
 export default router;

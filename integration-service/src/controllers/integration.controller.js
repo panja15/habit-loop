@@ -192,3 +192,26 @@ export const deleteLinkController = async (req, res, next) => {
     next(error);
   }
 };
+
+export const getEventsController = async (req, res, next) => {
+  try {
+    const { tenantId, id: userId } = req.user;
+    const { id: integrationId } = req.params;
+    const { page, limit } = req.query;
+
+    const result = await integrationService.getEvents({
+      tenantId,
+      userId,
+      integrationId,
+      page,
+      limit,
+    });
+
+    res.status(200).json({
+      success: true,
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
