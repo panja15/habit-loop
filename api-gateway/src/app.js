@@ -11,6 +11,7 @@ import { requestResponseLogger } from "./middlewares/requestResponseLogger.middl
 import { authProxy } from "./routes/authProxy.route.js";
 import { activityProxy } from "./routes/activityProxy.route.js";
 import { integrationProxy } from "./routes/integrationProxy.route.js";
+import { challengeProxy } from "./routes/challengeProxy.route.js";
 
 const app = express();
 
@@ -28,8 +29,10 @@ app.get("/health", (req, res, next) => {
 app.use(requestResponseLogger);
 
 app.use("/api/v1/auth", authProxy);
-app.use("/api/v1/activities", activityProxy);
+app.use("/api/v1/activities", isAuth, activityProxy);
 app.use("/api/v1/integrations", integrationProxy);
+app.use("/api/v1/challenges", isAuth, challengeProxy);
+app.use("/api/v1/challenge-invites", isAuth, challengeProxy);
 
 app.use((req, res, next) => {
   const error = new AppError(

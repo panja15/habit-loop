@@ -34,4 +34,7 @@ export const config = {
 
   INTEGRATION_SERVICE_NAME: process.env.INTEGRATION_SERVICE_NAME || "integration-service",
   INTEGRATION_SERVICE_URL: process.env.INTEGRATION_SERVICE_URL || "http://localhost:3003",
+
+  CHALLENGE_SERVICE_NAME: process.env.CHALLENGE_SERVICE_NAME || "challenge-service",
+  CHALLENGE_SERVICE_URL: process.env.CHALLENGE_SERVICE_URL || "http://localhost:3004",
 };

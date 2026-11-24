@@ -54,6 +54,7 @@ export const integrationProxy = createProxyMiddleware({
   },
 
   changeOrigin: true,
+  pathRewrite: { "^": `/api/v1/${config.INTEGRATION_SERVICE_NAME}` },
   on: {
     proxyReq: (proxyReq, req, res) => {
       logger.info({

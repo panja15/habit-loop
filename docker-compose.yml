@@ -101,6 +101,29 @@ services:
     networks:
       - habitloop-net
 
+  challenge-service:
+    build:
+      context: ./challenge-service
+      dockerfile: Dockerfile
+    container_name: habitloop-challenge-service
+    ports:
+      - "3004:3004"
+    environment:
+      PORT: 3004
+      DISCOVERY_SERVICE_HOST: consul
+      DISCOVERY_SERVICE_PORT: 8500
+      ACTIVITY_SERVICE_URL: http://activity-service:3002
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      EXCHANGE_NAME: habitloop.events
+      DEAD_LETTER_EXCHANGE: habitloop.events.dlx
+      QUEUE_NAME: challenge-service.activity-logged
+      DEAD_LETTER_QUEUE: challenge-service.activity-logged.dlq
+    depends_on:
+      - consul
+      - rabbitmq
+    networks:
+      - habitloop-net
+
 networks:
   habitloop-net:
     driver: bridge

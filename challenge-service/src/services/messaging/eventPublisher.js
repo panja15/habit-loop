@@ -1,6 +1,6 @@
 import amqplib from "amqplib";
-import { config } from "../config/index.js";
-import { logger } from "../utils/logger.js";
+import { config } from "../../config/index.js";
+import { logger } from "../../utils/logger.js";
 
 class RabbitMqPublisher {
   constructor() {

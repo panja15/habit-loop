@@ -120,6 +120,7 @@ export class ActivityConsumer {
           {
             model: Challenge,
             as: "challenge",
+            required: true,
           },
         ],
         transaction: t,
@@ -134,9 +135,8 @@ export class ActivityConsumer {
         const eventDate = new Date(occurredAt);
         const challengeStart = new Date(`${challenge.startDate}T00:00:00Z`);
         const challengeEnd = new Date(`${challenge.endDate}T23:59:59.999Z`);
-        const joinedAt = new Date(p.joinedAt);
 
-        if (eventDate >= joinedAt && eventDate >= challengeStart && eventDate <= challengeEnd) {
+        if (eventDate >= challengeStart && eventDate <= challengeEnd) {
           const newCount = p.progressCount + 1;
           const isCompleted = newCount >= challenge.targetCount;
 
