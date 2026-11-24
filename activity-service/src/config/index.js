@@ -38,5 +38,6 @@ export const config = {
     process.env.INTERNAL_SERVICE_TOKEN || "dev_internal_service_token_secret",
 
   RABBITMQ_URL: process.env.RABBITMQ_URL || "amqp://localhost:5672",
-  EXCHANGE_NAME: process.env.EXCHANGE_NAME || "activity.exchange",
+  EXCHANGE_NAME: process.env.EXCHANGE_NAME || "habitloop.events",
+  EVENT_PUBLISHER: process.env.EVENT_PUBLISHER || "local",
 };

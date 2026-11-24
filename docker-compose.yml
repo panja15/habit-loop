@@ -8,6 +8,23 @@ services:
     networks:
       - habitloop-net
 
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: habitloop-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - habitloop-net
+
   api-gateway:
     build:
       context: ./api-gateway
@@ -22,6 +39,7 @@ services:
       USER_SERVICE_URL: http://user-service:3001
       ACTIVITY_SERVICE_URL: http://activity-service:3002
       INTEGRATION_SERVICE_URL: http://integration-service:3003
+      CHALLENGE_SERVICE_URL: http://challenge-service:3004
     depends_on:
       - consul
     networks:
@@ -54,8 +72,14 @@ services:
       PORT: 3002
       DISCOVERY_SERVICE_HOST: consul
       DISCOVERY_SERVICE_PORT: 8500
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      EVENT_PUBLISHER: rabbitmq
+      EXCHANGE_NAME: habitloop.events
     depends_on:
-      - consul
+      consul:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
     networks:
       - habitloop-net
 

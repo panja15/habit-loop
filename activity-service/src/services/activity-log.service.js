@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import { Op } from "sequelize";
-import { sequelize, Activity, ActivityLog, OutboxEvent } from "../models/index.js";
+
+import { Activity, ActivityLog, OutboxEvent } from "../models/index.js";
 import AppError from "../utils/appError.js";
 import { logger } from "../utils/logger.js";
+import sequelize from "../config/db.js";
 
 export const recordManualActivityLog = async ({
   activityId,
@@ -48,6 +50,7 @@ export const recordManualActivityLog = async ({
     const eventPayload = {
       eventId,
       eventType: "ActivityLogged",
+      schemaVersion: "1.0",
       tenantId,
       activityId,
       userId: activity.userId,
@@ -151,6 +154,7 @@ export const recordIntegrationActivityLog = async ({
     const eventPayload = {
       eventId,
       eventType: "ActivityLogged",
+      schemaVersion: "1.0",
       tenantId,
       activityId,
       userId,

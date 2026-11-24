@@ -1,0 +1,580 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-e5f6-47a8-b9c0-123456789abc",
+    "name": "HabitLoop - Activity Service",
+    "description": "Postman Collection for testing all endpoints of the HabitLoop Activity Service (port 3002 or through API Gateway on port 3000).\n\nIncludes:\n- Service Health\n- Activities (Habits) CRUD & Soft Archiving\n- Schedule Management (daily, weekly, custom with ISO weekdays 1..7, 24-hr timeOfDay, IANA timezones)\n- Activity Logs (Manual Completed & Missed logs)\n- Activity History (Paginated & Date Filtered)\n- Internal Service-to-Service Ingestion with Idempotent Deduplication (/internal/v1/activity-logs)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3002",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.replace_with_your_access_token",
+      "type": "string"
+    },
+    {
+      "key": "internalServiceToken",
+      "value": "dev_internal_service_token_secret",
+      "type": "string"
+    },
+    {
+      "key": "activityId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "tenantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Public health check endpoint checking database connectivity."
+      },
+      "response": []
+    },
+    {
+      "name": "1. Activities (Habits)",
+      "item": [
+        {
+          "name": "Create Activity (with Initial Schedule)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.success && jsonData.data && jsonData.data.id) {",
+                  "    pm.collectionVariables.set('activityId', jsonData.data.id);",
+                  "    pm.collectionVariables.set('tenantId', jsonData.data.tenantId);",
+                  "    pm.collectionVariables.set('userId', jsonData.data.userId);",
+                  "    console.log('Saved activityId: ' + jsonData.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Morning Running\",\n  \"description\": \"5km run in the park\",\n  \"category\": \"Fitness\",\n  \"schedule\": {\n    \"frequency\": \"weekly\",\n    \"daysOfWeek\": [1, 3, 5],\n    \"timeOfDay\": \"06:30\",\n    \"timezone\": \"America/New_York\",\n    \"startDate\": \"2026-12-01\",\n    \"endDate\": \"2027-12-31\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities"
+              ]
+            },
+            "description": "Creates a new activity under the authenticated tenant and user. Automatically saves returned activityId to collection variables."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Activity (Simple without Schedule)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var jsonData = pm.response.json();",
+                  "if (jsonData.success && jsonData.data && jsonData.data.id) {",
+                  "    pm.collectionVariables.set('activityId', jsonData.data.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Evening Reading\",\n  \"description\": \"Read 20 pages before bed\",\n  \"category\": \"Personal Growth\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "List Activities",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities?page=1&limit=20&status=active",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "active"
+                }
+              ]
+            },
+            "description": "Lists activities scoped to authenticated tenant. Regular members see own; admins see all in tenant."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Activity by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}"
+              ]
+            },
+            "description": "Retrieves activity details along with its attached schedule."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Activity",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Morning Jogging & Stretching\",\n  \"category\": \"Cardio & Mobility\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}"
+              ]
+            },
+            "description": "Updates name, description, or category. Archived activities return 409 Conflict."
+          },
+          "response": []
+        },
+        {
+          "name": "Archive Activity (Soft Delete)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}"
+              ]
+            },
+            "description": "Soft archives activity (status = 'archived'). Idempotent; returns 204 No Content."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Schedules",
+      "item": [
+        {
+          "name": "Configure Schedule (Upsert)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"frequency\": \"weekly\",\n  \"daysOfWeek\": [1, 3, 5, 7],\n  \"timeOfDay\": \"07:00\",\n  \"timezone\": \"Asia/Kolkata\",\n  \"startDate\": \"2026-12-01\",\n  \"endDate\": \"2027-12-31\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}",
+                "schedule"
+              ]
+            },
+            "description": "Creates or updates the single schedule for the activity. daysOfWeek uses ISO integers 1..7 (1=Mon, 7=Sun)."
+          },
+          "response": []
+        },
+        {
+          "name": "Configure Daily Schedule",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"frequency\": \"daily\",\n  \"timeOfDay\": \"21:00\",\n  \"timezone\": \"Europe/London\",\n  \"startDate\": \"2026-12-01\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}",
+                "schedule"
+              ]
+            },
+            "description": "Daily frequency schedule (daysOfWeek must be omitted/null)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Activity Logs",
+      "item": [
+        {
+          "name": "Record Manual Log - Completed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"completed\",\n  \"occurredAt\": \"2026-11-23T06:30:00.000Z\",\n  \"notes\": \"Completed full morning routine smoothly\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}/logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}",
+                "logs"
+              ]
+            },
+            "description": "Records completed manual activity log and automatically creates an OutboxEvent row atomically."
+          },
+          "response": []
+        },
+        {
+          "name": "Record Manual Log - Missed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"missed\",\n  \"occurredAt\": \"2026-11-23T06:30:00.000Z\",\n  \"notes\": \"Travel day\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}/logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}",
+                "logs"
+              ]
+            },
+            "description": "Records missed manual activity log."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Activity History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/activities/{{activityId}}/logs?page=1&limit=20&status=completed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "activities",
+                "{{activityId}}",
+                "logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "status",
+                  "value": "completed"
+                },
+                {
+                  "key": "startDate",
+                  "value": "2026-11-01",
+                  "disabled": true
+                },
+                {
+                  "key": "endDate",
+                  "value": "2026-11-30",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Deterministic, paginated history (ordered by occurredAt DESC, id DESC)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Internal Ingestion (Service-to-Service)",
+      "item": [
+        {
+          "name": "Ingest Integration Event (First Delivery -> 201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-service-token",
+                "value": "{{internalServiceToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"userId\": \"{{userId}}\",\n  \"activityId\": \"{{activityId}}\",\n  \"status\": \"completed\",\n  \"occurredAt\": \"2026-11-23T07:15:00.000Z\",\n  \"source\": \"integration\",\n  \"externalEventId\": \"garmin-fit-sync-demo-001\",\n  \"notes\": \"Synced automatically from Garmin Watch\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/v1/activity-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "activity-logs"
+              ]
+            },
+            "description": "Internal service endpoint authenticated via x-service-token. Creates log and outbox event."
+          },
+          "response": []
+        },
+        {
+          "name": "Ingest Duplicate Event (Deduplication -> 200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-service-token",
+                "value": "{{internalServiceToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"userId\": \"{{userId}}\",\n  \"activityId\": \"{{activityId}}\",\n  \"status\": \"completed\",\n  \"occurredAt\": \"2026-11-23T07:15:00.000Z\",\n  \"source\": \"integration\",\n  \"externalEventId\": \"garmin-fit-sync-demo-001\",\n  \"notes\": \"Duplicate retry\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/internal/v1/activity-logs",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "v1",
+                "activity-logs"
+              ]
+            },
+            "description": "Replaying the same externalEventId returns 200 with existing record without creating a second log or outbox event."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

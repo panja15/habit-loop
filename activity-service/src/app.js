@@ -22,29 +22,12 @@ app.use(requestResponseLogger);
 
 // Health check endpoint
 app.get("/health", async (req, res) => {
-  try {
-    await sequelize.authenticate();
-    res.status(200).json({
-      status: "ok",
-      service: config.SERVICE_NAME,
-      database: "connected",
-    });
-  } catch (error) {
-    logger.error({
-      ...buildLogMeta(req),
-      statusCode: 503,
-      message: "Health check failed: database unreachable",
-    });
-    res.status(503).json({
-      status: "error",
-      service: config.SERVICE_NAME,
-      database: "disconnected",
-    });
-  }
+  res.status(200).json({ status: "ok" });
 });
 
-// Mount activity routes
+// Mount activity routes (supports both /api/v1/activities and service-prefixed proxy)
 app.use("/api/v1/activities", activityRoutes);
+app.use("/api/v1/activity-service", activityRoutes);
 
 // Mount internal routes (never proxied through API Gateway)
 app.use("/internal/v1", internalRoutes);

@@ -1,76 +1,133 @@
-import crypto from "node:crypto";
 import { config } from "../config/index.js";
 import { logger } from "../utils/logger.js";
 
 /**
- * EventPublisher interface and implementations.
- * Per specification:
- * 1. RabbitMQ topic exchange when configured and connected.
- * 2. LocalLogPublisher fallback (clearly documented as local dev adapter, not production broker).
+ * RabbitMqPublisher implements the EventPublisher interface using publisher confirms.
+ * Confirms are required before an outbox event can be marked published.
  */
-export class EventPublisher {
-  constructor() {
-    this.amqpConnection = null;
-    this.amqpChannel = null;
-    this.isAmqpConnected = false;
+export class RabbitMqPublisher {
+  constructor(options = {}) {
+    this.amqpUrl = options.amqpUrl || config.RABBITMQ_URL || "amqp://localhost:5672";
+    this.exchangeName = options.exchangeName || config.EXCHANGE_NAME || "habitloop.events";
+    this.connection = null;
+    this.confirmChannel = null;
+    this.isConnected = false;
+    this.reconnectTimeout = null;
   }
 
-  async initRabbitMQ() {
+  async connect() {
     try {
       const amqplib = await import("amqplib");
-      this.amqpConnection = await amqplib.connect(config.RABBITMQ_URL, {
-        timeout: 3000,
+      this.connection = await amqplib.connect(this.amqpUrl, { timeout: 3000 });
+
+      this.connection.on("error", (err) => {
+        logger.error({
+          message: `[RabbitMqPublisher] Connection error: ${err.message}`,
+        });
+        this.handleDisconnect();
       });
-      this.amqpChannel = await this.amqpConnection.createChannel();
-      await this.amqpChannel.assertExchange(config.EXCHANGE_NAME, "topic", {
+
+      this.connection.on("close", () => {
+        this.handleDisconnect();
+      });
+
+      this.confirmChannel = await this.connection.createConfirmChannel();
+      await this.confirmChannel.assertExchange(this.exchangeName, "topic", {
         durable: true,
       });
-      this.isAmqpConnected = true;
+
+      this.isConnected = true;
       logger.info({
-        message: `[EventPublisher] Connected to RabbitMQ at ${config.RABBITMQ_URL}, exchange: ${config.EXCHANGE_NAME}`,
+        message: `[RabbitMqPublisher] Connected with confirm channel to ${this.amqpUrl}, exchange: ${this.exchangeName}`,
       });
-    } catch (error) {
-      this.isAmqpConnected = false;
+    } catch (err) {
+      this.isConnected = false;
       logger.warn({
-        message: `[EventPublisher] RabbitMQ unavailable (${error.message}). Operating in Local Development Adapter mode (outbox + local logging).`,
+        message: `[RabbitMqPublisher] Failed to connect: ${err.message}. Operating in degraded mode; will retry...`,
       });
+      this.scheduleReconnect();
     }
+  }
+
+  handleDisconnect() {
+    this.isConnected = false;
+    this.confirmChannel = null;
+    this.connection = null;
+    this.scheduleReconnect();
+  }
+
+  scheduleReconnect() {
+    if (this.reconnectTimeout) return;
+    this.reconnectTimeout = setTimeout(async () => {
+      this.reconnectTimeout = null;
+      await this.connect();
+    }, 5000);
   }
 
   async publish(event, options = {}) {
-    // 1. If RabbitMQ is connected, publish to broker
-    if (this.isAmqpConnected && this.amqpChannel) {
-      try {
-        const routingKey = `activity.logged.${event.status}`;
-        this.amqpChannel.publish(
-          config.EXCHANGE_NAME,
-          routingKey,
-          Buffer.from(JSON.stringify(event)),
-          {
-            persistent: true,
-            contentType: "application/json",
-            correlationId: options.correlationId,
-          },
-        );
-        logger.info({
-          correlationId: options.correlationId,
-          message: `[EventPublisher] Event published to RabbitMQ [${routingKey}]: ${event.eventId}`,
-          eventId: event.eventId,
-        });
-        return { success: true, mode: "rabbitmq", eventId: event.eventId };
-      } catch (err) {
-        logger.error({
-          correlationId: options.correlationId,
-          message: `[EventPublisher] RabbitMQ publication error: ${err.message}`,
-        });
-        throw err;
-      }
+    if (!this.isConnected || !this.confirmChannel) {
+      throw new Error("RabbitMQ publisher is not connected or confirm channel unavailable");
     }
 
-    // 2. LocalLogPublisher Adapter (Local dev mode)
+    const routingKey = options.routingKey || "activity.logged";
+    const content = Buffer.from(JSON.stringify(event));
+
+    return new Promise((resolve, reject) => {
+      this.confirmChannel.publish(
+        this.exchangeName,
+        routingKey,
+        content,
+        {
+          persistent: true,
+          contentType: "application/json",
+          headers: {
+            "x-correlation-id": options.correlationId || null,
+            schemaVersion: event.schemaVersion || "1.0",
+          },
+        },
+        (err) => {
+          if (err) {
+            logger.error({
+              correlationId: options.correlationId,
+              message: `[RabbitMqPublisher] Publish nack/error: ${err.message}`,
+              eventId: event.eventId,
+            });
+            return reject(err);
+          }
+          logger.info({
+            correlationId: options.correlationId,
+            message: `[RabbitMqPublisher] Event published and confirmed [${routingKey}]: ${event.eventId}`,
+            eventId: event.eventId,
+          });
+          resolve({ success: true, mode: "rabbitmq", eventId: event.eventId });
+        },
+      );
+    });
+  }
+
+  async close() {
+    if (this.reconnectTimeout) {
+      clearTimeout(this.reconnectTimeout);
+      this.reconnectTimeout = null;
+    }
+    try {
+      if (this.confirmChannel) await this.confirmChannel.close();
+      if (this.connection) await this.connection.close();
+    } catch {
+      // ignore on shutdown
+    }
+    this.isConnected = false;
+  }
+}
+
+/**
+ * LocalLogPublisher is the fallback adapter for local dev and testing.
+ */
+export class LocalLogPublisher {
+  async publish(event, options = {}) {
     logger.info({
       correlationId: options.correlationId,
-      message: `[EventPublisher:LocalLogPublisher] ActivityLogged event dispatched (Local development mode - not production broker delivery): ${event.eventId}`,
+      message: `[EventPublisher:LocalLogPublisher] ActivityLogged event dispatched (Local dev adapter): ${event.eventId}`,
       eventId: event.eventId,
       eventType: event.eventType,
       activityId: event.activityId,
@@ -78,22 +135,19 @@ export class EventPublisher {
       userId: event.userId,
       status: event.status,
     });
-
     return { success: true, mode: "local_log", eventId: event.eventId };
   }
 
-  async close() {
-    try {
-      if (this.amqpChannel) {
-        await this.amqpChannel.close();
-      }
-      if (this.amqpConnection) {
-        await this.amqpConnection.close();
-      }
-    } catch (err) {
-      // ignore on shutdown
-    }
-  }
+  async close() {}
 }
 
-export const eventPublisher = new EventPublisher();
+export function createEventPublisher(mode = config.EVENT_PUBLISHER) {
+  if (mode === "rabbitmq" && process.env.NODE_ENV !== "test") {
+    const publisher = new RabbitMqPublisher();
+    publisher.connect().catch(() => {});
+    return publisher;
+  }
+  return new LocalLogPublisher();
+}
+
+export const eventPublisher = createEventPublisher();

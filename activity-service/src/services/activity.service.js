@@ -1,6 +1,7 @@
-import { sequelize, Activity, ActivitySchedule } from "../models/index.js";
+import sequelize from "../config/db.js";
 import AppError from "../utils/appError.js";
 import { logger } from "../utils/logger.js";
+import { Activity, ActivitySchedule } from "../models/index.js";
 
 export const createActivity = async ({
   tenantId,
