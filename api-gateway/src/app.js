@@ -13,6 +13,7 @@ import { activityProxy } from "./routes/activityProxy.route.js";
 import { integrationProxy } from "./routes/integrationProxy.route.js";
 import { challengeProxy } from "./routes/challengeProxy.route.js";
 import { analyticsProxy } from "./routes/analyticsProxy.route.js";
+import { recommendationProxy } from "./routes/recommendationProxy.route.js";
 
 const app = express();
 
@@ -34,7 +35,33 @@ app.use("/api/v1/activities", isAuth, activityProxy);
 app.use("/api/v1/integrations", integrationProxy);
 app.use("/api/v1/challenges", isAuth, challengeProxy);
 app.use("/api/v1/challenge-invites", isAuth, challengeProxy);
+const allowRecommendationRoutes = (req, res, next) => {
+  const path = req.path;
+  const method = req.method;
+  const isAllowed =
+    (method === "GET" && (path === "/" || /^\/[^/]+$/.test(path))) ||
+    (method === "POST" &&
+      (path === "/refresh" || /^\/[^/]+\/(apply|dismiss)$/.test(path)));
+
+  if (!isAllowed) {
+    return next(
+      new AppError(
+        `Cannot find ${req.originalUrl} on this server`,
+        404,
+        "ROUTE_NOT_FOUND",
+      ),
+    );
+  }
+  return next();
+};
+
 app.use("/api/v1/analytics", isAuth, analyticsProxy);
+app.use(
+  "/api/v1/recommendations",
+  allowRecommendationRoutes,
+  isAuth,
+  recommendationProxy,
+);
 
 app.use((req, res, next) => {
   const error = new AppError(

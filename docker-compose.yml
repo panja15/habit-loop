@@ -144,6 +144,34 @@ services:
     networks:
       - habitloop-net
 
+  recommendation-service:
+    build:
+      context: ./recommendation-service
+    image: rajMagneto/habbit-loop-recommendation-service:latest
+    container_name: habitloop-recommendation-service
+    env_file:
+      - ./recommendation-service/.env.development
+    ports:
+      - "3006:3006"
+    depends_on:
+      consul:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_started
+      activity-service:
+        condition: service_started
+      analytics-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3006/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - habitloop-net
+
 volumes:
   postgres_data:
   dynamodb_data:

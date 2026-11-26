@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import express from "express";
+import jwt from "jsonwebtoken";
 
 process.env.NODE_ENV = "test";
 process.env.INTERNAL_SECRET = "test_internal_secret_value";
@@ -259,4 +260,67 @@ test("Gateway Logger Redacts Sensitive Data", () => {
   assert.equal(redacted.token, "[REDACTED]");
   assert.equal(redacted.nested.refreshToken, "[REDACTED]");
   assert.equal(redacted.nested.safe, "public_value");
+});
+
+test("Gateway Recommendation Proxy enforces JWT, allowed routes/methods, and blocks /internal/*", async () => {
+  let downstreamReceived = null;
+  const mockRecApp = express();
+  mockRecApp.use(express.json());
+  mockRecApp.get("/api/v1/recommendations", (req, res) => {
+    downstreamReceived = { path: req.originalUrl, method: req.method };
+    res.status(200).json({ success: true, data: [] });
+  });
+  mockRecApp.post("/api/v1/recommendations/refresh", (req, res) => {
+    downstreamReceived = { path: req.originalUrl, method: req.method };
+    res.status(200).json({ success: true, data: [] });
+  });
+
+  const { server: recServer, port: recPort } = await startServer(mockRecApp);
+  config.RECOMMENDATION_SERVICE_URL = `http://127.0.0.1:${recPort}`;
+  const { server: gatewayServer, url: gatewayUrl } = await startServer(app);
+
+  const validJwt = jwt.sign(
+    {
+      sub: "11111111-1111-4111-8111-111111111111",
+      tenantId: "22222222-2222-4222-8222-222222222222",
+      role: "member",
+    },
+    config.JWT_SECRET,
+  );
+
+  try {
+    const unauth = await fetch(`${gatewayUrl}/api/v1/recommendations`);
+    assert.equal(unauth.status, 401);
+
+    const getRes = await fetch(`${gatewayUrl}/api/v1/recommendations`, {
+      headers: { Authorization: `Bearer ${validJwt}` },
+    });
+    assert.equal(getRes.status, 200);
+    assert.equal(downstreamReceived.path, "/api/v1/recommendations");
+
+    const postRes = await fetch(`${gatewayUrl}/api/v1/recommendations/refresh`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${validJwt}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(postRes.status, 200);
+    assert.equal(downstreamReceived.method, "POST");
+
+    const badMethod = await fetch(`${gatewayUrl}/api/v1/recommendations`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${validJwt}` },
+    });
+    assert.equal(badMethod.status, 404);
+
+    const blockedInternal = await fetch(`${gatewayUrl}/internal/v1/activity-logs`, {
+      method: "POST",
+    });
+    assert.equal(blockedInternal.status, 404);
+  } finally {
+    await stopServer(gatewayServer);
+    await stopServer(recServer);
+  }
 });

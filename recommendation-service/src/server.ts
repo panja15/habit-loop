@@ -1,7 +1,8 @@
-import { app } from "./app.js";
+import { app, setBrokerStatusProvider } from "./app.js";
 import { config } from "./config/index.js";
 import { connectDB, syncDB, sequelize } from "./models/index.js";
 import { consulClient } from "./clients/consul.client.js";
+import { activityConsumer } from "./services/messaging/activityConsumer.js";
 import { logger } from "./utils/logger.js";
 
 const PORT = config.PORT;
@@ -10,6 +11,9 @@ const startServer = async (): Promise<void> => {
   try {
     await connectDB();
     await syncDB();
+
+    setBrokerStatusProvider(() => activityConsumer.getStatus());
+    void activityConsumer.connect();
 
     const server = app.listen(PORT, () => {
       logger.info({
@@ -29,6 +33,7 @@ const startServer = async (): Promise<void> => {
       logger.info({
         message: `[Recommendation Service] Received ${signal}. Shutting down gracefully...`,
       });
+      await activityConsumer.stop();
       server.close(async () => {
         logger.info({ message: "[Recommendation Service] HTTP server closed." });
         try {

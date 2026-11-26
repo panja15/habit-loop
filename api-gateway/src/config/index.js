@@ -40,4 +40,9 @@ export const config = {
 
   ANALYTICS_SERVICE_NAME: process.env.ANALYTICS_SERVICE_NAME || "analytics-service",
   ANALYTICS_SERVICE_URL: process.env.ANALYTICS_SERVICE_URL || "http://localhost:3005",
+
+  RECOMMENDATION_SERVICE_NAME:
+    process.env.RECOMMENDATION_SERVICE_NAME || "recommendation-service",
+  RECOMMENDATION_SERVICE_URL:
+    process.env.RECOMMENDATION_SERVICE_URL || "http://localhost:3006",
 };
