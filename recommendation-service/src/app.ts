@@ -5,6 +5,7 @@ import {
   notFoundHandler,
   errorHandler,
 } from "./middlewares/error.middleware.js";
+import recommendationRoutes from "./routes/recommendation.route.js";
 
 export type BrokerStatusProvider = () => "up" | "down";
 
@@ -32,6 +33,8 @@ app.get("/health", async (_req: Request, res: Response) => {
     },
   });
 });
+
+app.use("/api/v1/recommendations", recommendationRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

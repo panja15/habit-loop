@@ -2,6 +2,15 @@ import sequelize, { connectDB, syncDB } from "../config/db.js";
 import {
   initRecommendationModel,
   Recommendation,
+  RECOMMENDATION_TYPES,
+  RECOMMENDATION_STATUSES,
+  RECOMMENDATION_CONFIDENCES,
+  type RecommendationType,
+  type RecommendationStatus,
+  type RecommendationConfidence,
+  type ProposedSchedule,
+  type ScheduleSnapshot,
+  type ScheduleFrequency,
 } from "./recommendation.model.js";
 import {
   initRecommendationStateModel,
@@ -23,4 +32,13 @@ export {
   Recommendation,
   RecommendationState,
   ProcessedEvent,
+  RECOMMENDATION_TYPES,
+  RECOMMENDATION_STATUSES,
+  RECOMMENDATION_CONFIDENCES,
+  type RecommendationType,
+  type RecommendationStatus,
+  type RecommendationConfidence,
+  type ProposedSchedule,
+  type ScheduleSnapshot,
+  type ScheduleFrequency,
 };
