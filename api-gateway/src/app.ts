@@ -1,9 +1,12 @@
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 
 import { config } from "./config/index.js";
 import AppError from "./utils/appError.js";
 import { logger, defaultLogMeta } from "./utils/logger.js";
-import discovery from "./clients/consul.client.js";
 import { isAuth } from "./middlewares/is-auth.middleware.js";
 import { apiRateLimiter } from "./middlewares/rate-limit.middleware.js";
 import { correlationMiddleware } from "./middlewares/correlation.middleware.js";
@@ -21,7 +24,7 @@ app.set("trust proxy", 1);
 app.use(apiRateLimiter);
 app.use(correlationMiddleware);
 
-app.get("/health", (req, res, next) => {
+app.get("/health", (_req: Request, res: Response) => {
   res.status(200).json({
     service: config.SERVICE_NAME,
     status: "UP",
@@ -35,7 +38,12 @@ app.use("/api/v1/activities", isAuth, activityProxy);
 app.use("/api/v1/integrations", integrationProxy);
 app.use("/api/v1/challenges", isAuth, challengeProxy);
 app.use("/api/v1/challenge-invites", isAuth, challengeProxy);
-const allowRecommendationRoutes = (req, res, next) => {
+
+const allowRecommendationRoutes = (
+  req: Request,
+  _res: Response,
+  next: NextFunction,
+): void => {
   const path = req.path;
   const method = req.method;
   const isAllowed =
@@ -44,15 +52,16 @@ const allowRecommendationRoutes = (req, res, next) => {
       (path === "/refresh" || /^\/[^/]+\/(apply|dismiss)$/.test(path)));
 
   if (!isAllowed) {
-    return next(
+    next(
       new AppError(
         `Cannot find ${req.originalUrl} on this server`,
         404,
         "ROUTE_NOT_FOUND",
       ),
     );
+    return;
   }
-  return next();
+  next();
 };
 
 app.use("/api/v1/analytics", isAuth, analyticsProxy);
@@ -63,7 +72,7 @@ app.use(
   recommendationProxy,
 );
 
-app.use((req, res, next) => {
+app.use((req: Request, _res: Response, next: NextFunction) => {
   const error = new AppError(
     `Cannot find ${req.originalUrl} on this server`,
     404,
@@ -72,7 +81,13 @@ app.use((req, res, next) => {
   next(error);
 });
 
-app.use((error, req, res, next) => {
+interface HttpErrorLike {
+  statusCode?: number;
+  message?: string;
+  errorCode?: string;
+}
+
+app.use((error: HttpErrorLike, req: Request, res: Response, _next: NextFunction) => {
   const statusCode = error.statusCode || 500;
   const errorMessage = error.message || "Internal Server Error";
   const errorCode = error.errorCode || "INTERNAL_SERVER_ERROR";
@@ -80,45 +95,16 @@ app.use((error, req, res, next) => {
   logger.error({
     ...defaultLogMeta(req),
     message: errorMessage,
-    statusCode: statusCode,
-    errorCode: errorCode,
+    statusCode,
+    errorCode,
   });
 
   res.status(statusCode).json({
     success: false,
     message: errorMessage,
-    errorCode: errorCode,
+    errorCode,
   });
 });
 
-let server = null;
-if (process.env.NODE_ENV !== "test") {
-  server = app.listen(config.PORT, async () => {
-    try {
-      await discovery.registerService({
-        name: config.SERVICE_NAME,
-        id: `${config.SERVICE_NAME}-${config.PORT}`,
-        address: config.SERVICE_HOST,
-        port: config.PORT,
-      });
-      logger.info({
-        ...defaultLogMeta({}),
-        message: `Registered ${config.SERVICE_NAME} with Consul discovery`,
-      });
-    } catch (consulErr) {
-      logger.warn({
-        ...defaultLogMeta({}),
-        message: `Failed to register ${config.SERVICE_NAME} with Consul: ${consulErr.message}. Running in standalone mode.`,
-      });
-    }
-
-    logger.info({
-      ...defaultLogMeta({}),
-      message: `${config.SERVICE_NAME} - ${config.NODE_ENV} - is running on port ${config.PORT}`,
-      statusCode: 200,
-    });
-  });
-}
-
-export { app, server };
+export { app };
 export default app;

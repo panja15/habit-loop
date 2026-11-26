@@ -1,15 +1,19 @@
+import type { Request, Response } from "express";
+import type { ClientRequest } from "node:http";
+import type { Socket } from "node:net";
 import { createProxyMiddleware } from "http-proxy-middleware";
+
 import { config } from "../config/index.js";
+import discovery from "../clients/consul.client.js";
 import AppError from "../utils/appError.js";
 import { logger } from "../utils/logger.js";
-import discovery from "../clients/consul.client.js";
 
-export const challengeProxy = createProxyMiddleware({
+export const challengeProxy = createProxyMiddleware<Request, Response>({
   target: config.CHALLENGE_SERVICE_URL,
   router: async (req) => {
     try {
       const instance = await discovery.getNextAvailableInstance(
-        config.CHALLENGE_SERVICE_NAME
+        config.CHALLENGE_SERVICE_NAME,
       );
 
       if (instance) {
@@ -26,7 +30,7 @@ export const challengeProxy = createProxyMiddleware({
     } catch (discoveryError) {
       logger.warn({
         correlationId: req.correlationId,
-        message: `Consul service discovery lookup failed for ${config.CHALLENGE_SERVICE_NAME}: ${discoveryError.message}. Falling back to default URL.`,
+        message: `Consul service discovery lookup failed for ${config.CHALLENGE_SERVICE_NAME}: ${discoveryError instanceof Error ? discoveryError.message : String(discoveryError)}. Falling back to default URL.`,
       });
     }
 
@@ -43,28 +47,32 @@ export const challengeProxy = createProxyMiddleware({
     throw new AppError(
       "Service is currently unavailable",
       503,
-      "SERVICE_UNAVAILABLE"
+      "SERVICE_UNAVAILABLE",
     );
   },
   changeOrigin: true,
+  pathRewrite: {
+    "^/api/v1/challenges": `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenges`,
+    "^/api/v1/challenge-invites": `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenge-invites`,
+  },
   on: {
-    proxyReq: (proxyReq, req, res) => {
+    proxyReq: (proxyReq: ClientRequest, req: Request) => {
       if (req.correlationId) {
         proxyReq.setHeader("x-correlation-id", req.correlationId);
       }
       if (req.user) {
-        proxyReq.setHeader("x-user-id", req.user.userId || "");
+        proxyReq.setHeader("x-user-id", req.user.id || req.user.sub || "");
         proxyReq.setHeader("x-tenant-id", req.user.tenantId || "");
         proxyReq.setHeader("x-user-role", req.user.role || "");
       }
     },
-    error: (err, req, res) => {
+    error: (err: Error, req: Request, res: Response | Socket) => {
       logger.error({
         correlationId: req.correlationId,
         serviceName: config.CHALLENGE_SERVICE_NAME,
         message: `Proxy Error: ${err.message}`,
       });
-      if (!res.headersSent) {
+      if ("headersSent" in res && !res.headersSent) {
         res.status(503).json({
           status: "error",
           errorCode: "SERVICE_UNAVAILABLE",

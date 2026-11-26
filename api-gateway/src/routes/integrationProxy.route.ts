@@ -1,3 +1,6 @@
+import type { Request, Response } from "express";
+import type { ClientRequest } from "node:http";
+import type { Socket } from "node:net";
 import { createProxyMiddleware } from "http-proxy-middleware";
 
 import { config } from "../config/index.js";
@@ -5,7 +8,7 @@ import AppError from "../utils/appError.js";
 import { logger } from "../utils/logger.js";
 import discovery from "../clients/consul.client.js";
 
-export const integrationProxy = createProxyMiddleware({
+export const integrationProxy = createProxyMiddleware<Request, Response>({
   target: config.INTEGRATION_SERVICE_URL,
   router: async (req) => {
     try {
@@ -27,7 +30,7 @@ export const integrationProxy = createProxyMiddleware({
     } catch (discoveryError) {
       logger.warn({
         correlationId: req.correlationId,
-        message: `Consul service discovery lookup failed for ${config.INTEGRATION_SERVICE_NAME}: ${discoveryError.message}. Falling back to default URL.`,
+        message: `Consul service discovery lookup failed for ${config.INTEGRATION_SERVICE_NAME}: ${discoveryError instanceof Error ? discoveryError.message : String(discoveryError)}. Falling back to default URL.`,
       });
     }
 
@@ -56,7 +59,7 @@ export const integrationProxy = createProxyMiddleware({
   changeOrigin: true,
   pathRewrite: { "^": `/api/v1/${config.INTEGRATION_SERVICE_NAME}` },
   on: {
-    proxyReq: (proxyReq, req, res) => {
+    proxyReq: (proxyReq: ClientRequest, req: Request) => {
       logger.info({
         correlationId: req.correlationId,
         method: req.method,
@@ -71,16 +74,16 @@ export const integrationProxy = createProxyMiddleware({
         proxyReq.setHeader("x-correlation-id", req.correlationId);
       }
     },
-    error: (err, req, res) => {
+    error: (err: Error, req: Request, res: Response | Socket) => {
       logger.error({
-        message: `[Proxy Error]: ${err.message || err}`,
+        message: `[Proxy Error]: ${err.message || String(err)}`,
         statusCode: 502,
         correlationId: req.correlationId,
         method: req.method,
         path: req.originalUrl || req.url,
       });
 
-      if (!res.headersSent) {
+      if ("headersSent" in res && !res.headersSent) {
         res.status(502).json({
           success: false,
           message: `Gateway failed to reach the downstream service: ${config.INTEGRATION_SERVICE_NAME}`,
