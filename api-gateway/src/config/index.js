@@ -37,4 +37,7 @@ export const config = {
 
   CHALLENGE_SERVICE_NAME: process.env.CHALLENGE_SERVICE_NAME || "challenge-service",
   CHALLENGE_SERVICE_URL: process.env.CHALLENGE_SERVICE_URL || "http://localhost:3004",
+
+  ANALYTICS_SERVICE_NAME: process.env.ANALYTICS_SERVICE_NAME || "analytics-service",
+  ANALYTICS_SERVICE_URL: process.env.ANALYTICS_SERVICE_URL || "http://localhost:3005",
 };

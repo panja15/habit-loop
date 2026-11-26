@@ -8,121 +8,145 @@ services:
     networks:
       - habitloop-net
 
-  rabbitmq:
-    image: rabbitmq:3-management-alpine
-    container_name: habitloop-rabbitmq
-    ports:
-      - "5672:5672"
-      - "15672:15672"
+  postgres:
+    image: postgres:16-alpine
+    container_name: habitloop-postgres
+    restart: unless-stopped
     environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
+      POSTGRES_USER: habitloop
+      POSTGRES_PASSWORD: JHGSDHGDGYUTIYhfggghjg
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
+      test: ["CMD-SHELL", "pg_isready -U habitloop -d postgres"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
+      - habitloop-net                                           
+
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: habitloop-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
       - habitloop-net
 
-  api-gateway:
-    build:
-      context: ./api-gateway
-      dockerfile: dockerfile
-    container_name: habitloop-api-gateway
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: habitloop-dynamodb-local
+    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ./data"
+    working_dir: /home/dynamodblocal
+    user: root
     ports:
-      - "3000:3000"
-    environment:
-      PORT: 3000
-      DISCOVERY_SERVICE_HOST: consul
-      DISCOVERY_SERVICE_PORT: 8500
-      USER_SERVICE_URL: http://user-service:3001
-      ACTIVITY_SERVICE_URL: http://activity-service:3002
-      INTEGRATION_SERVICE_URL: http://integration-service:3003
-      CHALLENGE_SERVICE_URL: http://challenge-service:3004
-    depends_on:
-      - consul
+      - "8000:8000"
+    volumes:
+      - dynamodb_data:/home/dynamodblocal/data
     networks:
       - habitloop-net
 
   user-service:
     build:
       context: ./user-service
-      dockerfile: dockerfile
+    image: rajMagneto/habbit-loop-user-service:latest
     container_name: habitloop-user-service
+    env_file:
+      - ./user-service/.env.development
     ports:
       - "3001:3001"
-    environment:
-      PORT: 3001
-      DISCOVERY_SERVICE_HOST: consul
-      DISCOVERY_SERVICE_PORT: 8500
     depends_on:
       - consul
+      - postgres
     networks:
       - habitloop-net
 
   activity-service:
     build:
       context: ./activity-service
-      dockerfile: dockerfile
+    image: rajMagneto/habbit-loop-activity-service:latest
     container_name: habitloop-activity-service
+    env_file:
+      - ./activity-service/.env.development
     ports:
       - "3002:3002"
-    environment:
-      PORT: 3002
-      DISCOVERY_SERVICE_HOST: consul
-      DISCOVERY_SERVICE_PORT: 8500
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
-      EVENT_PUBLISHER: rabbitmq
-      EXCHANGE_NAME: habitloop.events
     depends_on:
-      consul:
-        condition: service_started
-      rabbitmq:
-        condition: service_healthy
+      - consul
+      - rabbitmq
+      - postgres
     networks:
       - habitloop-net
 
   integration-service:
     build:
       context: ./integration-service
-      dockerfile: Dockerfile
+    image: rajMagneto/habbit-loop-integration-service:latest
     container_name: habitloop-integration-service
+    env_file:
+      - ./integration-service/.env.development
     ports:
       - "3003:3003"
-    environment:
-      PORT: 3003
-      DISCOVERY_SERVICE_HOST: consul
-      DISCOVERY_SERVICE_PORT: 8500
-      ACTIVITY_SERVICE_URL: http://activity-service:3002
-      ACTIVITY_INTERNAL_SERVICE_TOKEN: dev_internal_service_token_secret
     depends_on:
       - consul
+      - postgres
     networks:
       - habitloop-net
 
   challenge-service:
     build:
       context: ./challenge-service
-      dockerfile: Dockerfile
+    image: rajMagneto/habbit-loop-chanllenge-service:latest
     container_name: habitloop-challenge-service
+    env_file:
+      - ./challenge-service/.env.development
     ports:
       - "3004:3004"
-    environment:
-      PORT: 3004
-      DISCOVERY_SERVICE_HOST: consul
-      DISCOVERY_SERVICE_PORT: 8500
-      ACTIVITY_SERVICE_URL: http://activity-service:3002
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
-      EXCHANGE_NAME: habitloop.events
-      DEAD_LETTER_EXCHANGE: habitloop.events.dlx
-      QUEUE_NAME: challenge-service.activity-logged
-      DEAD_LETTER_QUEUE: challenge-service.activity-logged.dlq
     depends_on:
       - consul
       - rabbitmq
+      - postgres
     networks:
       - habitloop-net
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    image: rajMagneto/habbit-loop-api-gateway-service:latest
+    container_name: habitloop-api-gateway
+    env_file:
+      - ./api-gateway/.env.development
+    ports:
+      - "3000:3000"
+    depends_on:
+      - consul
+    networks:
+      - habitloop-net
+
+  analytics-service:
+    build:
+      context: ./analytics-service
+    image: rajMagneto/habbit-loop-analytics-service:latest
+    container_name: habitloop-analytics-service
+    env_file:
+      - ./analytics-service/.env.development
+    ports:
+      - "3005:3005"
+    depends_on:
+      - consul
+      - rabbitmq
+      - dynamodb-local
+    networks:
+      - habitloop-net
+
+volumes:
+  postgres_data:
+  dynamodb_data:
 
 networks:
   habitloop-net:
