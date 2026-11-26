@@ -164,3 +164,9 @@ Use the migration prompt, one service at a time, with these rules:
 - `analytics-service` lacks `typecheck` and `lint` scripts (ESLint is not installed there) and uses `any` / `!` in several files (`consul.client.ts`, `dynamodb.ts`, `rabbitmq.client.ts`, `logger.ts`, `server.ts`, `analytics.controller.ts`).
 - `analytics-service` attaches `req.user` (`{ sub, tenantId, role }`) inline in `auth.middleware.ts`, uses `utils/api-error.ts` (`ApiError`) + `utils/api-response.ts`, places RabbitMQ code in `src/clients/rabbitmq.client.ts`, omits `validate.middleware.ts`, runs as root in `Dockerfile`, and places tests in `src/app.test.ts`.
 - `recommendation-service` enforces the full stricter standard here (`eslint` + `typescript-eslint`, `tsconfig.build.json`, `req.auth` in `src/types/express.d.ts`, `AppError`, `validate.middleware.ts`, `services/messaging/`, non-root `Dockerfile`, `tests/**/*.test.ts`).
+
+### Migration Notes: `api-gateway`
+- **No database**: `src/config/db.ts` is intentionally omitted.
+- **`http-proxy-middleware` v4 callbacks**: Parameterize `createProxyMiddleware<Request, Response>({ ... })` and narrow `res` in `on.error` (`Response | Socket`) with `"headersSent" in res` instead of `any` or casts.
+- **`node:test` + TypeScript**: `tsx --test test/gateway.test.ts` runs existing `node:test` suites cleanly on both Node 22 and Node 26 without rewriting assertions to another runner.
+- **`req.user` preservation**: Existing gateway middleware sets `req.user = { id, tenantId, role }`; kept on `express-serve-static-core` `Request` to preserve zero behavior change.

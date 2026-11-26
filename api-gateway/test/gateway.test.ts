@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import express from "express";
+import express, { type Express } from "express";
 import jwt from "jsonwebtoken";
 
 process.env.NODE_ENV = "test";
@@ -11,11 +11,21 @@ const { app } = await import("../src/app.js");
 const { config } = await import("../src/config/index.js");
 const { redactSecrets } = await import("../src/utils/logger.js");
 
-function startServer(appToListen) {
+interface StartedServer {
+  server: http.Server;
+  port: number;
+  url: string;
+}
+
+function startServer(appToListen: Express): Promise<StartedServer> {
   return new Promise((resolve, reject) => {
     const server = http.createServer(appToListen);
     server.listen(0, "127.0.0.1", () => {
       const address = server.address();
+      if (!address || typeof address === "string") {
+        reject(new Error("Unexpected server address"));
+        return;
+      }
       resolve({
         server,
         port: address.port,
@@ -26,10 +36,17 @@ function startServer(appToListen) {
   });
 }
 
-function stopServer(server) {
+function stopServer(server: http.Server): Promise<void> {
   return new Promise((resolve) => {
     server.close(() => resolve());
   });
+}
+
+interface DownstreamCapture {
+  path: string;
+  headers?: http.IncomingHttpHeaders;
+  body?: Record<string, unknown>;
+  method?: string;
 }
 
 test("Gateway Health Check", async () => {
@@ -37,7 +54,7 @@ test("Gateway Health Check", async () => {
   try {
     const res = await fetch(`${url}/health`);
     assert.equal(res.status, 200);
-    const body = await res.json();
+    const body = (await res.json()) as { status: string };
     assert.equal(body.status, "UP");
   } finally {
     await stopServer(server);
@@ -62,16 +79,15 @@ test("Gateway Correlation ID header generation", async () => {
 });
 
 test("Gateway Auth Proxy to User Service", async () => {
-  let downstreamReceived = null;
+  let downstreamReceived: DownstreamCapture | null = null;
 
-  // Mock downstream user-service
   const downstreamApp = express();
   downstreamApp.use(express.json());
   downstreamApp.post("/api/v1/auth/login", (req, res) => {
     downstreamReceived = {
       path: req.originalUrl,
       headers: req.headers,
-      body: req.body,
+      body: req.body as Record<string, unknown>,
     };
     res.status(200).json({
       success: true,
@@ -84,7 +100,6 @@ test("Gateway Auth Proxy to User Service", async () => {
   const { server: downstreamServer, port: downstreamPort } =
     await startServer(downstreamApp);
 
-  // Set gateway's USER_SERVICE_URL to the mock downstream server
   config.USER_SERVICE_URL = `http://127.0.0.1:${downstreamPort}`;
 
   const { server: gatewayServer, url: gatewayUrl } = await startServer(app);
@@ -103,7 +118,10 @@ test("Gateway Auth Proxy to User Service", async () => {
     });
 
     assert.equal(res.status, 200);
-    const data = await res.json();
+    const data = (await res.json()) as {
+      success: boolean;
+      data: { accessToken: string };
+    };
     assert.equal(data.success, true);
     assert.equal(data.data.accessToken, "mock_jwt_token");
 
@@ -111,16 +129,17 @@ test("Gateway Auth Proxy to User Service", async () => {
       downstreamReceived,
       "Downstream service should have received request",
     );
-    assert.equal(downstreamReceived.path, "/api/v1/auth/login");
+    const captured = downstreamReceived as DownstreamCapture;
+    assert.equal(captured.path, "/api/v1/auth/login");
     assert.equal(
-      downstreamReceived.headers["x-correlation-id"],
+      captured.headers?.["x-correlation-id"],
       "corr-auth-proxy-test",
     );
     assert.equal(
-      downstreamReceived.headers["x-internal-secret"],
+      captured.headers?.["x-internal-secret"],
       config.INTERNAL_SECRET,
     );
-    assert.equal(downstreamReceived.body.email, "test@example.com");
+    assert.equal(captured.body?.["email"], "test@example.com");
   } finally {
     await stopServer(gatewayServer);
     await stopServer(downstreamServer);
@@ -128,7 +147,7 @@ test("Gateway Auth Proxy to User Service", async () => {
 });
 
 test("Gateway Activity Proxy forwards requests to Activity Service", async () => {
-  let activityDownstreamReceived = null;
+  let activityDownstreamReceived: DownstreamCapture | null = null;
 
   const mockActivityApp = express();
   mockActivityApp.use(express.json());
@@ -160,18 +179,22 @@ test("Gateway Activity Proxy forwards requests to Activity Service", async () =>
     });
 
     assert.equal(res.status, 200);
-    const data = await res.json();
+    const data = (await res.json()) as {
+      success: boolean;
+      data: Array<{ name: string }>;
+    };
     assert.equal(data.success, true);
-    assert.equal(data.data[0].name, "Morning Run");
+    assert.equal(data.data[0]?.name, "Morning Run");
 
     assert.ok(activityDownstreamReceived);
-    assert.equal(activityDownstreamReceived.path, "/api/v1/activities");
+    const captured = activityDownstreamReceived as DownstreamCapture;
+    assert.equal(captured.path, "/api/v1/activities");
     assert.equal(
-      activityDownstreamReceived.headers["x-correlation-id"],
+      captured.headers?.["x-correlation-id"],
       "corr-activity-proxy-test",
     );
     assert.equal(
-      activityDownstreamReceived.headers["x-internal-secret"],
+      captured.headers?.["x-internal-secret"],
       config.INTERNAL_SECRET,
     );
   } finally {
@@ -181,7 +204,6 @@ test("Gateway Activity Proxy forwards requests to Activity Service", async () =>
 });
 
 test("Gateway returns 502 when downstream service is unreachable", async () => {
-  // Point to an unused local port
   config.USER_SERVICE_URL = "http://127.0.0.1:49999";
 
   const { server: gatewayServer, url: gatewayUrl } = await startServer(app);
@@ -193,7 +215,10 @@ test("Gateway returns 502 when downstream service is unreachable", async () => {
     });
 
     assert.equal(res.status, 502);
-    const body = await res.json();
+    const body = (await res.json()) as {
+      success: boolean;
+      errorCode: string;
+    };
     assert.equal(body.success, false);
     assert.equal(body.errorCode, "PROXY_CLUSTER_ERROR");
   } finally {
@@ -202,7 +227,7 @@ test("Gateway returns 502 when downstream service is unreachable", async () => {
 });
 
 test("Gateway Integration Proxy forwards requests to Integration Service", async () => {
-  let downstreamReceived = null;
+  let downstreamReceived: DownstreamCapture | null = null;
   const mockIntegrationApp = express();
   mockIntegrationApp.use(express.json());
   mockIntegrationApp.get("/api/v1/integrations", (req, res) => {
@@ -230,12 +255,13 @@ test("Gateway Integration Proxy forwards requests to Integration Service", async
     });
 
     assert.equal(res.status, 200);
-    const data = await res.json();
+    const data = (await res.json()) as { success: boolean };
     assert.equal(data.success, true);
     assert.ok(downstreamReceived);
-    assert.equal(downstreamReceived.path, "/api/v1/integrations");
+    const captured = downstreamReceived as DownstreamCapture;
+    assert.equal(captured.path, "/api/v1/integrations");
     assert.equal(
-      downstreamReceived.headers["x-correlation-id"],
+      captured.headers?.["x-correlation-id"],
       "corr-integration-proxy-test",
     );
   } finally {
@@ -255,7 +281,11 @@ test("Gateway Logger Redacts Sensitive Data", () => {
     },
   };
 
-  const redacted = redactSecrets(input);
+  const redacted = redactSecrets(input) as {
+    password: string;
+    token: string;
+    nested: { refreshToken: string; safe: string };
+  };
   assert.equal(redacted.password, "[REDACTED]");
   assert.equal(redacted.token, "[REDACTED]");
   assert.equal(redacted.nested.refreshToken, "[REDACTED]");
@@ -263,7 +293,7 @@ test("Gateway Logger Redacts Sensitive Data", () => {
 });
 
 test("Gateway Recommendation Proxy enforces JWT, allowed routes/methods, and blocks /internal/*", async () => {
-  let downstreamReceived = null;
+  let downstreamReceived: DownstreamCapture | null = null;
   const mockRecApp = express();
   mockRecApp.use(express.json());
   mockRecApp.get("/api/v1/recommendations", (req, res) => {
@@ -296,7 +326,8 @@ test("Gateway Recommendation Proxy enforces JWT, allowed routes/methods, and blo
       headers: { Authorization: `Bearer ${validJwt}` },
     });
     assert.equal(getRes.status, 200);
-    assert.equal(downstreamReceived.path, "/api/v1/recommendations");
+    assert.ok(downstreamReceived);
+    assert.equal((downstreamReceived as DownstreamCapture).path, "/api/v1/recommendations");
 
     const postRes = await fetch(`${gatewayUrl}/api/v1/recommendations/refresh`, {
       method: "POST",
@@ -307,7 +338,7 @@ test("Gateway Recommendation Proxy enforces JWT, allowed routes/methods, and blo
       body: JSON.stringify({}),
     });
     assert.equal(postRes.status, 200);
-    assert.equal(downstreamReceived.method, "POST");
+    assert.equal((downstreamReceived as DownstreamCapture).method, "POST");
 
     const badMethod = await fetch(`${gatewayUrl}/api/v1/recommendations`, {
       method: "DELETE",
