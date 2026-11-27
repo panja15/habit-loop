@@ -6,22 +6,26 @@
 </script>
 
 <section>
-	<a class="back-link" href="/challenges">← Back to challenges</a>
+	<a class="back-link" href="/challenges">Back to challenges</a>
 	<h1>Challenge invites</h1>
 
 	{#if form?.error}
-		<div class="alert-error" role="alert">{form.error}</div>
+		<div class="alert alert-error" role="alert">{form.error}</div>
 	{/if}
 	{#if form?.successMessage}
-		<div class="alert-success" role="status">{form.successMessage}</div>
+		<div class="alert alert-success" role="status">{form.successMessage}</div>
 	{/if}
 
 	{#if data.invites.length === 0}
-		<p class="muted">You have no pending challenge invites.</p>
+		<div class="empty-panel">
+			<h2>No pending invites</h2>
+			<p class="muted">When a teammate invites you to a challenge, it will appear here.</p>
+			<a class="btn btn-outline" href="/challenges">Browse challenges</a>
+		</div>
 	{:else}
 		<ul class="invite-list">
 			{#each data.invites as invite (invite.id)}
-				<li class="invite-card">
+				<li class="invite-row">
 					<div>
 						<strong>{invite.challengeTitle ?? invite.challengeId}</strong>
 						<div class="muted">Status: {invite.status}</div>
@@ -30,11 +34,11 @@
 						<div class="actions">
 							<form method="POST" action="?/accept" use:enhance>
 								<input type="hidden" name="inviteId" value={invite.id} />
-								<button class="btn-primary" type="submit">Accept</button>
+								<button class="btn btn-primary" type="submit">Accept invite</button>
 							</form>
 							<form method="POST" action="?/reject" use:enhance>
 								<input type="hidden" name="inviteId" value={invite.id} />
-								<button class="btn-outline" type="submit">Reject</button>
+								<button class="btn btn-outline" type="submit">Decline</button>
 							</form>
 						</div>
 					{/if}
@@ -46,26 +50,27 @@
 
 <style>
 	.back-link {
+		display: inline-block;
+		margin-bottom: var(--hl-space-2);
 		font-size: 0.875rem;
-		color: var(--hl-color-text-muted);
+		color: var(--hl-text-muted);
 	}
 
 	.invite-list {
 		list-style: none;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--hl-space-3);
+		margin: 0;
+		border-top: 1px solid var(--hl-border);
 	}
 
-	.invite-card {
+	.invite-row {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: var(--hl-space-4);
-		background: var(--hl-color-surface);
-		border: 1px solid var(--hl-color-border);
-		border-radius: var(--hl-radius-md);
+		gap: var(--hl-space-3);
+		padding: var(--hl-space-4) var(--hl-space-2);
+		border-bottom: 1px solid var(--hl-border);
+		flex-wrap: wrap;
 	}
 
 	.actions {
@@ -73,40 +78,10 @@
 		gap: var(--hl-space-2);
 	}
 
-	.btn-primary {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border: none;
-		padding: 0.45rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		cursor: pointer;
-	}
-
-	.btn-outline {
-		border: 1px solid var(--hl-color-border);
-		background: var(--hl-color-surface);
-		padding: 0.45rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		cursor: pointer;
-	}
-
-	.alert-error {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-danger);
-		color: var(--hl-color-danger);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-3);
-	}
-
-	.alert-success {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-success);
-		color: var(--hl-color-success);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-3);
-	}
-
-	.muted {
-		color: var(--hl-color-text-muted);
+	.empty-panel {
+		padding: var(--hl-space-5);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
 	}
 </style>

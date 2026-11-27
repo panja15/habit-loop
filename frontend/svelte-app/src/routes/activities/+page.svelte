@@ -9,7 +9,7 @@
 		<h1>Activities</h1>
 		<p class="muted">Manage your habits, schedules, and completion logs.</p>
 	</div>
-	<a class="btn-primary" href="/activities/new">New activity</a>
+	<a class="btn btn-primary" href="/activities/new">Add habit</a>
 </section>
 
 <nav class="tabs" aria-label="Activity status">
@@ -18,18 +18,28 @@
 </nav>
 
 {#if data.activities.length === 0}
-	<p class="muted">No {data.status} activities found.</p>
+	<div class="empty-panel">
+		<h2>No {data.status} habits</h2>
+		<p class="muted">
+			{data.status === 'active'
+				? 'Add your first habit to start tracking completions and streaks.'
+				: 'Archived habits will appear here when you retire them.'}
+		</p>
+		{#if data.status === 'active'}
+			<a class="btn btn-primary" href="/activities/new">Add habit</a>
+		{/if}
+	</div>
 {:else}
 	<ul class="activity-list">
 		{#each data.activities as activity (activity.id)}
-			<li class="activity-card">
-				<div>
+			<li class="activity-row">
+				<div class="activity-info">
 					<h2><a href={`/activities/${activity.id}`}>{activity.name}</a></h2>
-					<p class="muted">{activity.description ?? 'No description'}</p>
+					<p class="muted">{activity.description ?? 'No description added.'}</p>
 				</div>
 				<div class="meta">
 					<span class="badge">{activity.category ?? 'General'}</span>
-					<a class="btn-outline" href={`/activities/${activity.id}`}>Open</a>
+					<a class="btn btn-outline" href={`/activities/${activity.id}`}>Open habit</a>
 				</div>
 			</li>
 		{/each}
@@ -40,8 +50,18 @@
 	.page-header {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		align-items: flex-end;
+		gap: var(--hl-space-3);
+		flex-wrap: wrap;
 		margin-bottom: var(--hl-space-4);
+	}
+
+	.page-header h1 {
+		margin-bottom: var(--hl-space-1);
+	}
+
+	.page-header p {
+		margin: 0;
 	}
 
 	.tabs {
@@ -51,40 +71,57 @@
 	}
 
 	.tabs a {
-		padding: 0.4rem 0.8rem;
+		padding: 0.4rem 0.85rem;
 		border-radius: var(--hl-radius-sm);
-		border: 1px solid var(--hl-color-border);
+		border: 1px solid var(--hl-border);
+		background: var(--hl-surface);
 		text-decoration: none;
-		color: var(--hl-color-text);
+		font-weight: 600;
+		font-size: 0.875rem;
+		color: var(--hl-text);
 	}
 
 	.tabs a.active {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border-color: var(--hl-color-primary);
+		background: var(--hl-primary);
+		color: var(--hl-primary-fg);
+		border-color: var(--hl-primary);
 	}
 
 	.activity-list {
 		list-style: none;
 		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--hl-space-3);
+		margin: 0;
+		border-top: 1px solid var(--hl-border);
 	}
 
-	.activity-card {
+	.activity-row {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
-		padding: var(--hl-space-4);
-		background: var(--hl-color-surface);
-		border: 1px solid var(--hl-color-border);
-		border-radius: var(--hl-radius-md);
+		gap: var(--hl-space-4);
+		padding: var(--hl-space-4) var(--hl-space-2);
+		border-bottom: 1px solid var(--hl-border);
+		flex-wrap: wrap;
 	}
 
-	.activity-card h2 {
+	.activity-info h2 {
 		margin: 0 0 var(--hl-space-1);
-		font-size: 1.1rem;
+		font-size: 1.0625rem;
+	}
+
+	.activity-info h2 a {
+		text-decoration: none;
+		color: var(--hl-text);
+	}
+
+	.activity-info h2 a:hover {
+		color: var(--hl-primary);
+		text-decoration: underline;
+	}
+
+	.activity-info p {
+		margin: 0;
+		font-size: 0.875rem;
 	}
 
 	.meta {
@@ -95,30 +132,17 @@
 
 	.badge {
 		font-size: 0.75rem;
-		padding: 0.2rem 0.5rem;
-		border-radius: 999px;
-		background: var(--hl-color-bg);
-		border: 1px solid var(--hl-color-border);
-	}
-
-	.btn-primary {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		padding: 0.5rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		text-decoration: none;
 		font-weight: 600;
+		padding: 0.2rem 0.55rem;
+		border-radius: var(--hl-radius-xs);
+		background: var(--hl-surface-muted);
+		color: var(--hl-text-muted);
 	}
 
-	.btn-outline {
-		border: 1px solid var(--hl-color-border);
-		padding: 0.4rem 0.75rem;
-		border-radius: var(--hl-radius-sm);
-		text-decoration: none;
-		color: var(--hl-color-text);
-	}
-
-	.muted {
-		color: var(--hl-color-text-muted);
+	.empty-panel {
+		padding: var(--hl-space-5);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
 	}
 </style>

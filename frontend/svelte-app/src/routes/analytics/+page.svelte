@@ -30,7 +30,7 @@
 <section class="page-header">
 	<div>
 		<h1>Analytics</h1>
-		<p class="muted">Completion trends and streaks (all dates aggregated in UTC).</p>
+		<p class="muted">Completion trends and streaks aggregated in UTC.</p>
 	</div>
 	<nav class="tabs" aria-label="Trend granularity">
 		<a href="/analytics?granularity=day" class:active={data.granularity === 'day'}>Daily (UTC)</a>
@@ -38,8 +38,8 @@
 	</nav>
 </section>
 
-<div class="notice" role="note">
-	Note: Time-of-day timing breakdown and tenant-wide rollup endpoints are not exposed by the analytics service and are omitted here.
+<div class="alert alert-info" role="note">
+	Time-of-day timing breakdown and tenant-wide rollup endpoints are not exposed by the analytics service.
 </div>
 
 <section class="chart-section">
@@ -48,35 +48,37 @@
 		title={data.granularity === 'week' ? 'Weekly completions vs missed (UTC)' : 'Daily completions vs missed (UTC)'}
 		labels={chartLabels}
 		series={chartSeries}
-		empty-text="No analytics trend points yet."
+		empty-text="No trend data recorded yet."
 	></hl-chart-widget>
 </section>
 
 <section class="panel">
-	<h2>Streaks by activity</h2>
+	<h2>Streaks by habit</h2>
 	{#if data.streaks.length === 0}
-		<p class="muted">No streak records yet.</p>
+		<p class="muted">No streak records yet. Complete a habit to start a streak.</p>
 	{:else}
-		<table class="streak-table">
-			<thead>
-				<tr>
-					<th>Activity</th>
-					<th>Current streak</th>
-					<th>Longest streak</th>
-					<th>Last logged (UTC)</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each data.streaks as streak (streak.activityId)}
+		<div class="table-wrap">
+			<table class="streak-table tnum">
+				<thead>
 					<tr>
-						<td>{streak.activityName ?? streak.activityId}</td>
-						<td>{streak.currentStreak}</td>
-						<td>{streak.longestStreak}</td>
-						<td>{streak.lastLoggedAt ?? '—'}</td>
+						<th>Habit</th>
+						<th>Current streak</th>
+						<th>Longest streak</th>
+						<th>Last logged (UTC)</th>
 					</tr>
-				{/each}
-			</tbody>
-		</table>
+				</thead>
+				<tbody>
+					{#each data.streaks as streak (streak.activityId)}
+						<tr>
+							<td>{streak.activityName ?? streak.activityId}</td>
+							<td>{streak.currentStreak}</td>
+							<td>{streak.longestStreak}</td>
+							<td>{streak.lastLoggedAt ?? '—'}</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
 	{/if}
 </section>
 
@@ -84,10 +86,18 @@
 	.page-header {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		align-items: flex-end;
 		flex-wrap: wrap;
 		gap: var(--hl-space-3);
 		margin-bottom: var(--hl-space-4);
+	}
+
+	.page-header h1 {
+		margin-bottom: var(--hl-space-1);
+	}
+
+	.page-header p {
+		margin: 0;
 	}
 
 	.tabs {
@@ -96,36 +106,28 @@
 	}
 
 	.tabs a {
-		padding: 0.4rem 0.8rem;
+		padding: 0.4rem 0.85rem;
 		border-radius: var(--hl-radius-sm);
-		border: 1px solid var(--hl-color-border);
+		border: 1px solid var(--hl-border);
+		background: var(--hl-surface);
 		text-decoration: none;
-		color: var(--hl-color-text);
+		font-weight: 600;
+		font-size: 0.875rem;
+		color: var(--hl-text);
 	}
 
 	.tabs a.active {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border-color: var(--hl-color-primary);
-	}
-
-	.notice {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-border);
-		border-radius: var(--hl-radius-sm);
-		color: var(--hl-color-text-muted);
-		margin-bottom: var(--hl-space-4);
+		background: var(--hl-primary);
+		color: var(--hl-primary-fg);
+		border-color: var(--hl-primary);
 	}
 
 	.chart-section {
 		margin-bottom: var(--hl-space-5);
 	}
 
-	.panel {
-		background: var(--hl-color-surface);
-		border: 1px solid var(--hl-color-border);
-		border-radius: var(--hl-radius-md);
-		padding: var(--hl-space-4);
+	.table-wrap {
+		overflow-x: auto;
 	}
 
 	.streak-table {
@@ -136,11 +138,13 @@
 	.streak-table th,
 	.streak-table td {
 		text-align: left;
-		padding: var(--hl-space-2);
-		border-bottom: 1px solid var(--hl-color-border);
+		padding: var(--hl-space-2) var(--hl-space-3);
+		border-bottom: 1px solid var(--hl-border);
 	}
 
-	.muted {
-		color: var(--hl-color-text-muted);
+	.streak-table thead th {
+		background: var(--hl-surface-muted);
+		font-size: 0.8125rem;
+		color: var(--hl-text-muted);
 	}
 </style>

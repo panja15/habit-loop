@@ -58,6 +58,24 @@ a {
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--hl-primary);
+  color: var(--hl-primary-fg);
+  padding: 0.5rem 1rem;
+  border-radius: var(--hl-radius-xs);
+  font-weight: 600;
+  text-decoration: none;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
 /* Reserve layout space for Stencil custom elements prior to client hydration */
 hl-activity-summary:not(:defined),
 hl-challenge-card:not(:defined),
@@ -81,7 +99,7 @@ hl-chart-widget:not(:defined) {
 
 .container {
   width: 100%;
-  max-width: 1120px;
+  max-width: 1200px;
   margin: 0 auto;
   padding-inline: var(--hl-space-4);
 }

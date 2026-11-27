@@ -8,38 +8,43 @@
 <section class="page-header">
 	<div>
 		<h1>Recommendations</h1>
-		<p class="muted">
-			Schedule suggestions based on your completion patterns.
+		<p class="muted tnum">
+			Schedule adjustments based on your recent completion cadence.
 			{#if data.meta.lastGeneratedAt}
-				Last generated: {data.meta.lastGeneratedAt}
+				Last generated: {data.meta.lastGeneratedAt.slice(0, 19).replace('T', ' ')} UTC
 			{/if}
 		</p>
 	</div>
 	<form method="POST" action="?/refresh" use:enhance>
-		<button class="btn-primary" type="submit">Refresh recommendations</button>
+		<button class="btn btn-primary" type="submit">Refresh suggestions</button>
 	</form>
 </section>
 
 {#if data.meta.stale}
-	<div class="stale-banner" role="status">
-		Recommendations may be stale relative to recent activity logs. Click Refresh to regenerate.
+	<div class="alert alert-warn" role="status">
+		Suggestions may be outdated compared to recent logs. Refresh suggestions to regenerate.
 	</div>
 {/if}
 
 {#if form?.error}
-	<div class="alert-error" role="alert">
+	<div class="alert alert-error" role="alert">
 		{form.error}
 		{#if 'outdated' in form && form.outdated}
-			<span> Use Refresh recommendations above to generate an updated suggestion.</span>
+			<span> Use Refresh suggestions above to generate an updated schedule.</span>
 		{/if}
 	</div>
 {/if}
 {#if form?.successMessage}
-	<div class="alert-success" role="status">{form.successMessage}</div>
+	<div class="alert alert-success" role="status">{form.successMessage}</div>
 {/if}
 
 {#if data.recommendations.length === 0}
-	<p class="muted">No {data.status} recommendations right now.</p>
+	<div class="empty-panel">
+		<h2>No {data.status} suggestions</h2>
+		<p class="muted">
+			Log more habit completions or click Refresh suggestions to check for schedule improvements.
+		</p>
+	</div>
 {:else}
 	<div class="rec-list">
 		{#each data.recommendations as rec (rec.id)}
@@ -56,19 +61,19 @@
 				{/if}
 
 				<div class="diff-grid">
-					<div>
+					<div class="diff-box">
 						<h3>Current schedule</h3>
 						<pre>{JSON.stringify(rec.currentSchedule ?? null, null, 2)}</pre>
 					</div>
-					<div>
+					<div class="diff-box diff-proposed">
 						<h3>Proposed schedule</h3>
 						<pre>{JSON.stringify(rec.proposedSchedule ?? null, null, 2)}</pre>
 					</div>
 				</div>
 
 				{#if rec.evidence}
-					<details>
-						<summary>Evidence</summary>
+					<details class="evidence-box">
+						<summary>Supporting evidence</summary>
 						<pre>{JSON.stringify(rec.evidence, null, 2)}</pre>
 					</details>
 				{/if}
@@ -77,11 +82,11 @@
 					<div class="actions">
 						<form method="POST" action="?/apply" use:enhance>
 							<input type="hidden" name="id" value={rec.id} />
-							<button class="btn-primary" type="submit">Apply proposed schedule</button>
+							<button class="btn btn-primary" type="submit">Apply proposed schedule</button>
 						</form>
 						<form method="POST" action="?/dismiss" use:enhance>
 							<input type="hidden" name="id" value={rec.id} />
-							<button class="btn-outline" type="submit">Dismiss</button>
+							<button class="btn btn-outline" type="submit">Dismiss</button>
 						</form>
 					</div>
 				{/if}
@@ -94,17 +99,18 @@
 	.page-header {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		align-items: flex-end;
 		gap: var(--hl-space-3);
 		flex-wrap: wrap;
 		margin-bottom: var(--hl-space-4);
 	}
 
-	.stale-banner {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-warning);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-4);
+	.page-header h1 {
+		margin-bottom: var(--hl-space-1);
+	}
+
+	.page-header p {
+		margin: 0;
 	}
 
 	.rec-list {
@@ -114,8 +120,8 @@
 	}
 
 	.rec-card {
-		background: var(--hl-color-surface);
-		border: 1px solid var(--hl-color-border);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
 		border-radius: var(--hl-radius-md);
 		padding: var(--hl-space-4);
 		display: flex;
@@ -127,6 +133,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: var(--hl-space-2);
 	}
 
 	.rec-head h2 {
@@ -135,10 +142,11 @@
 
 	.badge {
 		font-size: 0.75rem;
-		padding: 0.2rem 0.5rem;
-		border-radius: 999px;
-		background: var(--hl-color-bg);
-		border: 1px solid var(--hl-color-border);
+		font-weight: 600;
+		padding: 0.2rem 0.55rem;
+		border-radius: var(--hl-radius-xs);
+		background: var(--hl-surface-muted);
+		color: var(--hl-text-muted);
 	}
 
 	.diff-grid {
@@ -153,54 +161,48 @@
 		}
 	}
 
+	.diff-box {
+		background: var(--hl-surface-muted);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-xs);
+		padding: var(--hl-space-3);
+	}
+
+	.diff-proposed {
+		border-color: var(--hl-primary);
+	}
+
+	.diff-box h3 {
+		margin: 0 0 var(--hl-space-2);
+		font-size: 0.875rem;
+	}
+
 	pre {
-		background: var(--hl-color-bg);
-		padding: var(--hl-space-2);
-		border-radius: var(--hl-radius-sm);
+		margin: 0;
+		font-family: var(--hl-font-mono);
 		overflow-x: auto;
 		font-size: 0.8rem;
+		color: var(--hl-text);
+	}
+
+	.evidence-box summary {
+		cursor: pointer;
+		font-weight: 600;
+		font-size: 0.875rem;
+		color: var(--hl-primary);
+		margin-bottom: var(--hl-space-2);
 	}
 
 	.actions {
 		display: flex;
 		gap: var(--hl-space-2);
+		flex-wrap: wrap;
 	}
 
-	.btn-primary {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border: none;
-		padding: 0.5rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		font-weight: 600;
-		cursor: pointer;
-	}
-
-	.btn-outline {
-		border: 1px solid var(--hl-color-border);
-		background: var(--hl-color-surface);
-		padding: 0.5rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		cursor: pointer;
-	}
-
-	.alert-error {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-danger);
-		color: var(--hl-color-danger);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-3);
-	}
-
-	.alert-success {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-success);
-		color: var(--hl-color-success);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-3);
-	}
-
-	.muted {
-		color: var(--hl-color-text-muted);
+	.empty-panel {
+		padding: var(--hl-space-5);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
 	}
 </style>

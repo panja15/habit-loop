@@ -7,15 +7,15 @@
 
 <section class="tenant-card" aria-labelledby="tenant-heading">
 	<h1 id="tenant-heading">Choose a workspace</h1>
-	<p class="subtitle">Select the tenant context for this session.</p>
+	<p class="subtitle">Select the workspace you want to open for this session.</p>
 
 	{#if form?.error}
 		<div class="alert alert-error" role="alert">{form.error}</div>
 	{/if}
 
 	{#if data.tenants.length === 0}
-		<p>No workspaces are currently attached to your account.</p>
-		<a href="/onboarding">Continue to onboarding</a>
+		<p class="muted">No workspaces are attached to your account yet.</p>
+		<a class="btn btn-primary" href="/onboarding">Continue to setup</a>
 	{:else}
 		<ul class="tenant-list">
 			{#each data.tenants as tenant (tenant.id)}
@@ -23,12 +23,12 @@
 					<form method="POST" use:enhance class="tenant-item">
 						<input type="hidden" name="tenantId" value={tenant.id} />
 						<input type="hidden" name="redirectTo" value={data.redirectTo} />
-						<div>
+						<div class="tenant-info">
 							<strong>{tenant.name}</strong>
 							<span class="role-badge">{tenant.role}</span>
 						</div>
-						<button type="submit" class="btn-select">
-							{data.activeTenantId === tenant.id ? 'Current' : 'Open'}
+						<button type="submit" class="btn btn-primary">
+							{data.activeTenantId === tenant.id ? 'Current workspace' : 'Open workspace'}
 						</button>
 					</form>
 				</li>
@@ -42,18 +42,19 @@
 		max-width: 520px;
 		margin: var(--hl-space-6) auto;
 		padding: var(--hl-space-5);
-		background: var(--hl-color-surface);
-		border: 1px solid var(--hl-color-border);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
 		border-radius: var(--hl-radius-lg);
+		box-shadow: var(--hl-shadow-sm);
 	}
 
 	h1 {
-		margin: 0 0 var(--hl-space-2);
+		margin-bottom: var(--hl-space-2);
 	}
 
 	.subtitle {
 		margin: 0 0 var(--hl-space-4);
-		color: var(--hl-color-text-muted);
+		color: var(--hl-text-muted);
 	}
 
 	.tenant-list {
@@ -69,34 +70,25 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: var(--hl-space-3);
 		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-border);
-		border-radius: var(--hl-radius-md);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-sm);
+		flex-wrap: wrap;
+	}
+
+	.tenant-info {
+		display: flex;
+		align-items: center;
+		gap: var(--hl-space-2);
 	}
 
 	.role-badge {
-		margin-left: var(--hl-space-2);
 		font-size: 0.75rem;
-		padding: 0.15rem 0.5rem;
-		border-radius: 999px;
-		background: var(--hl-color-bg);
-	}
-
-	.btn-select {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border: none;
-		border-radius: var(--hl-radius-sm);
-		padding: 0.45rem 0.9rem;
-		cursor: pointer;
 		font-weight: 600;
-	}
-
-	.alert-error {
-		padding: var(--hl-space-3);
-		border: 1px solid var(--hl-color-danger);
-		color: var(--hl-color-danger);
-		border-radius: var(--hl-radius-sm);
-		margin-bottom: var(--hl-space-3);
+		padding: 0.15rem 0.5rem;
+		border-radius: var(--hl-radius-xs);
+		background: var(--hl-surface-muted);
+		color: var(--hl-text-muted);
 	}
 </style>

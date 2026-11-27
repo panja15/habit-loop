@@ -7,11 +7,11 @@
 <section class="page-header">
 	<div>
 		<h1>Challenges</h1>
-		<p class="muted">Join team or public habit challenges and track leaderboard progress.</p>
+		<p class="muted">Join workspace or public habit challenges and track shared progress.</p>
 	</div>
 	<div class="header-actions">
-		<a class="btn-outline" href="/challenges/invites">My invites</a>
-		<a class="btn-primary" href="/challenges/new">New challenge</a>
+		<a class="btn btn-outline" href="/challenges/invites">My invites</a>
+		<a class="btn btn-primary" href="/challenges/new">Create challenge</a>
 	</div>
 </section>
 
@@ -22,12 +22,17 @@
 </nav>
 
 {#if data.challenges.length === 0}
-	<p class="muted">No challenges in this view yet.</p>
+	<div class="empty-panel">
+		<h2>No challenges in this view</h2>
+		<p class="muted">Create a new challenge or switch filters to see public challenges.</p>
+		<a class="btn btn-primary" href="/challenges/new">Create challenge</a>
+	</div>
 {:else}
-	<div class="grid">
+	<div class="grid grid-cards">
 		{#each data.challenges as challenge (challenge.id)}
 			<hl-challenge-card
 				title={challenge.title}
+				description={challenge.description ?? ''}
 				visibility={challenge.visibility === 'public' ? 'public' : 'private'}
 				target-count={challenge.targetCount}
 				progress={challenge.currentProgress ?? 0}
@@ -46,10 +51,18 @@
 	.page-header {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		align-items: flex-end;
 		gap: var(--hl-space-3);
 		flex-wrap: wrap;
 		margin-bottom: var(--hl-space-4);
+	}
+
+	.page-header h1 {
+		margin-bottom: var(--hl-space-1);
+	}
+
+	.page-header p {
+		margin: 0;
 	}
 
 	.header-actions {
@@ -61,46 +74,30 @@
 		display: flex;
 		gap: var(--hl-space-2);
 		margin-bottom: var(--hl-space-4);
+		flex-wrap: wrap;
 	}
 
 	.tabs a {
-		padding: 0.4rem 0.8rem;
+		padding: 0.4rem 0.85rem;
 		border-radius: var(--hl-radius-sm);
-		border: 1px solid var(--hl-color-border);
+		border: 1px solid var(--hl-border);
+		background: var(--hl-surface);
 		text-decoration: none;
-		color: var(--hl-color-text);
+		font-weight: 600;
+		font-size: 0.875rem;
+		color: var(--hl-text);
 	}
 
 	.tabs a.active {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		border-color: var(--hl-color-primary);
+		background: var(--hl-primary);
+		color: var(--hl-primary-fg);
+		border-color: var(--hl-primary);
 	}
 
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-		gap: var(--hl-space-4);
-	}
-
-	.btn-primary {
-		background: var(--hl-color-primary);
-		color: var(--hl-color-surface);
-		padding: 0.5rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		text-decoration: none;
-		font-weight: 600;
-	}
-
-	.btn-outline {
-		border: 1px solid var(--hl-color-border);
-		padding: 0.5rem 0.9rem;
-		border-radius: var(--hl-radius-sm);
-		text-decoration: none;
-		color: var(--hl-color-text);
-	}
-
-	.muted {
-		color: var(--hl-color-text-muted);
+	.empty-panel {
+		padding: var(--hl-space-5);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
 	}
 </style>
