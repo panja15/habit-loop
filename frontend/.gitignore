@@ -1,0 +1,12 @@
+node_modules
+.svelte-kit
+build
+dist
+www
+loader
+hydrate
+logs
+.env*
+!*.example
+playwright-report
+test-results

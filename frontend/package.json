@@ -1,0 +1,25 @@
+{
+  "name": "habitloop-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "components",
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=app",
+    "build": "npm run build --workspace=components && npm run build --workspace=app",
+    "start": "npm run start --workspace=app",
+    "typecheck": "npm run typecheck --workspace=components && npm run typecheck --workspace=app",
+    "check": "npm run check --workspace=app",
+    "lint": "eslint .",
+    "test": "npm run test --workspace=components && npm run test --workspace=app",
+    "test:e2e": "npm run test:e2e --workspace=app"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.0"
+  }
+}

@@ -1,0 +1,12 @@
+node_modules
+app/node_modules
+components/node_modules
+app/.svelte-kit
+app/build
+components/dist
+components/loader
+components/www
+.env*
+!*.example
+playwright-report
+test-results
