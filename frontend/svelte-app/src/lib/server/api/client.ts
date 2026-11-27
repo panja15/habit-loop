@@ -24,7 +24,7 @@ export class ApiError extends Error {
 }
 
 export function getGatewayBaseUrl(): string {
-	return (process.env.API_GATEWAY_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
+	return (process.env.API_GATEWAY_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
 }
 
 export function mapErrorMessage(status: number, code: string, rawMessage?: string): string {
