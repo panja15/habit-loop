@@ -1,4 +1,4 @@
-import type { DashboardPayload } from '../../routes/api/dashboard/+server';
+import type { DashboardPayload } from '$lib/server/api/dashboard';
 
 export type SyncStatus = 'idle' | 'syncing' | 'error';
 

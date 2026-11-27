@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DashboardSyncState } from './sync.svelte';
-import type { DashboardPayload } from '../../routes/api/dashboard/+server';
+import type { DashboardPayload } from '$lib/server/api/dashboard';
 
 const sampleDashboard: DashboardPayload = {
 	summary: { totalCompleted: 5, totalMissed: 1, completionRate: 0.83, activeStreaks: 1 },

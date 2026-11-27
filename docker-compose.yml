@@ -8,26 +8,26 @@ services:
     networks:
       - habitloop-net
 
-  postgres:
-    image: postgres:16-alpine
-    container_name: habitloop-postgres
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: habitloop
-      POSTGRES_PASSWORD: JHGSDHGDGYUTIYhfggghjg
-      POSTGRES_DB: postgres
-    ports:
-      - "5432:5432"
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./database/init:/docker-entrypoint-initdb.d
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U habitloop -d postgres"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - habitloop-net                                           
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: habitloop-postgres
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: habitloop
+  #     POSTGRES_PASSWORD: JHGSDHGDGYUTIYhfggghjg
+  #     POSTGRES_DB: postgres
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #     - ./database/init:/docker-entrypoint-initdb.d
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U habitloop -d postgres"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   networks:
+  #     - habitloop-net                                           
 
 
   rabbitmq:
@@ -42,7 +42,7 @@ services:
   dynamodb-local:
     image: amazon/dynamodb-local:latest
     container_name: habitloop-dynamodb-local
-    command: "-jar DynamoDBLocal.jar -sharedDb -dbPath ./data"
+    command: "-jar ApacheJMeter.jar -sharedDb -dbPath ./data"
     working_dir: /home/dynamodblocal
     user: root
     ports:
@@ -59,11 +59,13 @@ services:
     container_name: habitloop-user-service
     env_file:
       - ./user-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/user_service
     ports:
       - "3001:3001"
     depends_on:
       - consul
-      - postgres
+      # - postgres
     networks:
       - habitloop-net
 
@@ -74,12 +76,14 @@ services:
     container_name: habitloop-activity-service
     env_file:
       - ./activity-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/activity_service
     ports:
       - "3002:3002"
     depends_on:
       - consul
       - rabbitmq
-      - postgres
+      # - postgres
     networks:
       - habitloop-net
 
@@ -90,11 +94,13 @@ services:
     container_name: habitloop-integration-service
     env_file:
       - ./integration-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/integration_service
     ports:
       - "3003:3003"
     depends_on:
       - consul
-      - postgres
+      # - postgres
     networks:
       - habitloop-net
 
@@ -105,12 +111,51 @@ services:
     container_name: habitloop-challenge-service
     env_file:
       - ./challenge-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/challenge_service
     ports:
       - "3004:3004"
     depends_on:
       - consul
       - rabbitmq
-      - postgres
+      # - postgres
+    networks:
+      - habitloop-net
+
+  analytics-service:
+    build:
+      context: ./analytics-service
+    image: rajMagneto/habbit-loop-chanllenge-service:latest
+    container_name: habitloop-analytics-service
+    env_file:
+      - ./analytics-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/analytics_service
+    ports:
+      - "3005:3005"
+    depends_on:
+      - consul
+      - rabbitmq
+      - dynamodb-local
+      # - postgres
+    networks:
+      - habitloop-net      
+
+  recommendation-service:
+    build:
+      context: ./recommendation-service
+    image: rajMagneto/habbit-loop-recommendation-service:latest
+    container_name: habitloop-recommendation-service
+    env_file:
+      - ./recommendation-service/.env.development
+    environment:
+      DB_URL: postgresql://postgres.lciaptvihbvtekefgrxn:k8Wfqlp3yWbxnKnY@aws-0-ap-southeast-1.pooler.supabase.com:5432/recommendation_service
+    ports:
+      - "3006:3006"
+    depends_on:
+      - consul
+      - rabbitmq
+      # - postgres
     networks:
       - habitloop-net
 
@@ -128,52 +173,25 @@ services:
     networks:
       - habitloop-net
 
-  analytics-service:
+  frontend:
     build:
-      context: ./analytics-service
-    image: rajMagneto/habbit-loop-analytics-service:latest
-    container_name: habitloop-analytics-service
-    env_file:
-      - ./analytics-service/.env.development
+      context: ./frontend
+    container_name: habitloop-frontend
+    environment:
+      NODE_ENV: production
+      PORT: 4173
+      HOST: 0.0.0.0
+      API_GATEWAY_URL: http://api-gateway:3000
+      COOKIE_SECURE: "false"
     ports:
-      - "3005:3005"
+      - "4173:4173"
     depends_on:
-      - consul
-      - rabbitmq
-      - dynamodb-local
-    networks:
-      - habitloop-net
-
-  recommendation-service:
-    build:
-      context: ./recommendation-service
-    image: rajMagneto/habbit-loop-recommendation-service:latest
-    container_name: habitloop-recommendation-service
-    env_file:
-      - ./recommendation-service/.env.development
-    ports:
-      - "3006:3006"
-    depends_on:
-      consul:
-        condition: service_started
-      postgres:
-        condition: service_healthy
-      rabbitmq:
-        condition: service_started
-      activity-service:
-        condition: service_started
-      analytics-service:
-        condition: service_started
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:3006/health || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+      - api-gateway
     networks:
       - habitloop-net
 
 volumes:
-  postgres_data:
+#   postgres_data:
   dynamodb_data:
 
 networks:

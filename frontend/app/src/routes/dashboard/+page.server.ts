@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 import { logActivity } from '$lib/server/api/activities';
 import { ApiError } from '$lib/server/api/client';
-import { loadDashboardData } from '../api/dashboard/+server';
+import { loadDashboardData } from '$lib/server/api/dashboard';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.session?.tenantId) {
