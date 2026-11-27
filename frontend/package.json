@@ -3,18 +3,18 @@
   "version": "1.0.0",
   "private": true,
   "workspaces": [
-    "components",
-    "app"
+    "stencil-component",
+    "svelte-app"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace=app",
-    "build": "npm run build --workspace=components && npm run build --workspace=app",
-    "start": "npm run start --workspace=app",
-    "typecheck": "npm run typecheck --workspace=components && npm run typecheck --workspace=app",
-    "check": "npm run check --workspace=app",
+    "dev": "npm run dev --workspace=svelte-app",
+    "build": "npm run build --workspace=stencil-component && npm run build --workspace=svelte-app",
+    "start": "npm run start --workspace=svelte-app",
+    "typecheck": "npm run typecheck --workspace=stencil-component && npm run typecheck --workspace=svelte-app",
+    "check": "npm run check --workspace=svelte-app",
     "lint": "eslint .",
-    "test": "npm run test --workspace=components && npm run test --workspace=app",
-    "test:e2e": "npm run test:e2e --workspace=app"
+    "test": "npm run test --workspace=stencil-component && npm run test --workspace=svelte-app",
+    "test:e2e": "npm run test:e2e --workspace=svelte-app"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

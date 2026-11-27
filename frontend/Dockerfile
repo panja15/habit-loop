@@ -3,15 +3,15 @@ FROM node:22-alpine AS builder
 WORKDIR /workspace
 
 COPY package.json package-lock.json ./
-COPY components/package.json components/package.json
-COPY app/package.json app/package.json
+COPY stencil-component/package.json stencil-component/package.json
+COPY svelte-app/package.json svelte-app/package.json
 
-RUN npm ci --workspace=components --workspace=app --include-workspace-root
+RUN npm ci --workspace=stencil-component --workspace=svelte-app --include-workspace-root
 
-COPY components components
-COPY app app
+COPY stencil-component stencil-component
+COPY svelte-app svelte-app
 
-RUN npm run build --workspace=components && npm run build --workspace=app
+RUN npm run build --workspace=stencil-component && npm run build --workspace=svelte-app
 
 FROM node:22-alpine AS runner
 WORKDIR /app
@@ -22,8 +22,8 @@ ENV HOST=0.0.0.0
 
 RUN addgroup -S habitloop && adduser -S habitloop -G habitloop
 
-COPY --from=builder /workspace/app/build ./build
-COPY --from=builder /workspace/app/package.json ./package.json
+COPY --from=builder /workspace/svelte-app/build ./build
+COPY --from=builder /workspace/svelte-app/package.json ./package.json
 COPY --from=builder /workspace/node_modules ./node_modules
 
 USER habitloop

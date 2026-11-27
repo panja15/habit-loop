@@ -29,7 +29,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ["components/**/*.tsx"],
+    files: ["stencil-component/**/*.tsx"],
     rules: {
       "@typescript-eslint/no-unused-vars": [
         "error",
