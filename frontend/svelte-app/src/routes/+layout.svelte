@@ -1,4 +1,5 @@
 <script lang="ts">
+	import '@fontsource-variable/plus-jakarta-sans';
 	import '../styles/tokens.css';
 	import '../styles/base.css';
 	import { browser } from '$app/environment';
@@ -22,8 +23,10 @@
 
 	$effect(() => {
 		if (browser) {
-			void import('@tushar.panja15/habitloop-component/loader').then(({ defineCustomElements }) => {
-				defineCustomElements(window);
+			void import('@tushar.panja15/habitloop-component/components').then((mod) => {
+				if ('defineCustomElements' in mod && typeof mod.defineCustomElements === 'function') {
+					mod.defineCustomElements();
+				}
 			});
 		}
 	});

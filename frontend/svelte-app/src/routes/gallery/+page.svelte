@@ -1,54 +1,131 @@
 <script lang="ts">
-  const labels = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-  const series = [
-    { name: "Completed", values: [2, 4, 3, 5, 4] },
-    { name: "Missed", values: [1, 0, 1, 0, 1] },
-  ];
+	const sampleLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+	const sampleSeries = [
+		{ name: 'Completed', values: [3, 4, 2, 5, 4, 6, 5] },
+		{ name: 'Missed', values: [1, 0, 2, 0, 1, 0, 0] }
+	];
+	const extremeSeries = [{ name: 'Completed', values: [0, 1200, 450, 9999, 2500, 100, 8400] }];
 </script>
 
-<main class="container">
-  <h1>Component Gallery (Development Only)</h1>
-  <div class="grid grid-cards">
-    <hl-activity-summary
-      name="Morning Run"
-      category="fitness"
-      status="active"
-      scheduleText="Daily at 07:00 UTC"
-      streak={5}
-      completedCount={20}
-      missedCount={2}
-    ></hl-activity-summary>
+<div class="gallery-wrap">
+	<h1>Component Gallery</h1>
+	<p class="muted">Dev-only preview covering populated, empty, loading, long-text, and extreme states.</p>
 
-    <hl-challenge-card
-      title="30-Day Hydration"
-      description="Drink 2L daily"
-      visibility="public"
-      phase="active"
-      startDate="2026-11-01"
-      endDate="2026-11-30"
-      targetCount={30}
-      participantCount={12}
-      progress={18}
-      joined={true}
-    ></hl-challenge-card>
+	<section class="group">
+		<h2>Activity Summary (populated, loading, archived & long text)</h2>
+		<div class="grid grid-cards">
+			<hl-activity-summary
+				name="Morning 5K Run"
+				category="Fitness"
+				status="active"
+				schedule-text="Daily · 06:30 UTC"
+				streak={14}
+				completed-count={42}
+				missed-count={3}
+				last-logged-at="2026-11-27T06:42:00Z"
+			></hl-activity-summary>
 
-    <hl-partner-tile
-      provider="strava"
-      name="Strava Sync"
-      status="active"
-      linkedCount={2}
-      lastEventAt="2026-11-26T08:00:00Z"
-      lastEventStatus="processed"
-    ></hl-partner-tile>
-  </div>
+			<hl-activity-summary
+				name="Deep Focus Reading Session Across Engineering & Systems Architecture"
+				category="Learning & Research"
+				status="archived"
+				schedule-text="Mon, Wed, Fri · 20:00 UTC"
+				streak={999}
+				completed-count={1284}
+				missed-count={12}
+			></hl-activity-summary>
 
-  <div style="margin-top: 1.5rem;">
-    <hl-chart-widget
-      type="bar"
-      title="Weekly Completion Trend (UTC)"
-      {labels}
-      {series}
-      unit="logs"
-    ></hl-chart-widget>
-  </div>
-</main>
+			<hl-activity-summary loading={true}></hl-activity-summary>
+		</div>
+	</section>
+
+	<section class="group">
+		<h2>Challenge Card (active, joined, extreme target)</h2>
+		<div class="grid grid-cards">
+			<hl-challenge-card
+				title="30-Day Dawn Loop"
+				description="Log any outdoor run or walk before 08:00 UTC."
+				visibility="public"
+				start-date="2026-11-01"
+				end-date="2026-11-30"
+				target-count={30}
+				progress={18}
+				participant-count={24}
+				joined={false}
+			></hl-challenge-card>
+
+			<hl-challenge-card
+				title="Annual 1000-Session Consistency Marathon"
+				description="Long-horizon cadence challenge."
+				visibility="private"
+				start-date="2026-01-01"
+				end-date="2026-12-31"
+				target-count={1000}
+				progress={1000}
+				participant-count={142}
+				joined={true}
+			></hl-challenge-card>
+		</div>
+	</section>
+
+	<section class="group">
+		<h2>Partner Tile (active & revoked)</h2>
+		<div class="grid grid-cards">
+			<hl-partner-tile
+				provider="strava"
+				name="Strava Club Webhook"
+				status="active"
+				last-event-at="2026-11-27T07:15:00Z"
+				linked-count={3}
+			></hl-partner-tile>
+
+			<hl-partner-tile
+				provider="fitbit"
+				name="Legacy Fitbit Bridge"
+				status="revoked"
+				linked-count={0}
+			></hl-partner-tile>
+		</div>
+	</section>
+
+	<section class="group">
+		<h2>Chart Widget (bar, extreme line, empty, loading)</h2>
+		<div class="grid grid-cards">
+			<hl-chart-widget
+				type="bar"
+				title="7-day cadence (UTC)"
+				labels={sampleLabels}
+				series={sampleSeries}
+			></hl-chart-widget>
+
+			<hl-chart-widget
+				type="line"
+				title="Extreme values"
+				labels={sampleLabels}
+				series={extremeSeries}
+			></hl-chart-widget>
+
+			<hl-chart-widget
+				type="bar"
+				title="Empty chart"
+				labels={[]}
+				series={[]}
+				empty-text="No logs recorded yet."
+			></hl-chart-widget>
+
+			<hl-chart-widget loading={true} title="Loading chart"></hl-chart-widget>
+		</div>
+	</section>
+</div>
+
+<style>
+	.gallery-wrap {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hl-space-6);
+	}
+
+	.group h2 {
+		margin-bottom: var(--hl-space-3);
+	}
+</style>

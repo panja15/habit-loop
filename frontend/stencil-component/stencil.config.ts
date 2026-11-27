@@ -9,7 +9,7 @@ export const config: Config = {
     },
     {
       type: "dist-custom-elements",
-      customElementsExportBehavior: "single-definition-or-auto-define",
+      customElementsExportBehavior: "bundle",
       externalRuntime: false,
     },
   ],
