@@ -1,6 +1,6 @@
 # HabitLoop Frontend
 
-SvelteKit 5 (`adapter-node` BFF + Svelte 5 runes) + StencilJS Web Components (`@habitloop/components`), written in strict TypeScript.
+SvelteKit 5 (`adapter-node` BFF + Svelte 5 runes) + StencilJS Web Components (`@tushar.panja15/habitloop-component`), written in strict TypeScript.
 
 ## Architecture
 

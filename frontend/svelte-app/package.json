@@ -15,7 +15,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
-    "@habitloop/components": "*",
+    "@tushar.panja15/habitloop-component": "*",
     "@sveltejs/adapter-node": "^5.2.12",
     "zod": "^3.24.2"
   },

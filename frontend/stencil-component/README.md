@@ -1,4 +1,4 @@
-# @habitloop/components
+# @tushar.panja15/habitloop-component
 
 Reusable StencilJS web components for HabitLoop.
 
@@ -22,7 +22,7 @@ npm run typecheck --workspace=stencil-component
 ## Usage
 
 ```ts
-import { defineCustomElements } from '@habitloop/components/loader';
+import { defineCustomElements } from '@tushar.panja15/habitloop-component/loader';
 
 defineCustomElements(window);
 ```

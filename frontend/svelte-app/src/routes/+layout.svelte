@@ -22,7 +22,7 @@
 
 	$effect(() => {
 		if (browser) {
-			void import('@habitloop/components/loader').then(({ defineCustomElements }) => {
+			void import('@tushar.panja15/habitloop-component/loader').then(({ defineCustomElements }) => {
 				defineCustomElements(window);
 			});
 		}
