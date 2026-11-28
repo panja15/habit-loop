@@ -8,10 +8,14 @@ import { config } from "./config/index.js";
 import AppError from "./utils/appError.js";
 import { logger, defaultLogMeta } from "./utils/logger.js";
 import { isAuth } from "./middlewares/is-auth.middleware.js";
-import { apiRateLimiter } from "./middlewares/rate-limit.middleware.js";
+import { apiRateLimiter, authRateLimiter } from "./middlewares/rate-limit.middleware.js";
 import { correlationMiddleware } from "./middlewares/correlation.middleware.js";
 import { requestResponseLogger } from "./middlewares/requestResponseLogger.middleware.js";
-import { authProxy } from "./routes/authProxy.route.js";
+import {
+  authProxy,
+  tenantProxy,
+  tenantInviteProxy,
+} from "./routes/authProxy.route.js";
 import { activityProxy } from "./routes/activityProxy.route.js";
 import { integrationProxy } from "./routes/integrationProxy.route.js";
 import { challengeProxy } from "./routes/challengeProxy.route.js";
@@ -34,6 +38,9 @@ app.get("/health", (_req: Request, res: Response) => {
 app.use(requestResponseLogger);
 
 app.use("/api/v1/auth", authProxy);
+app.use("/api/v1/tenants", isAuth, tenantProxy);
+app.use("/api/v1/tenant-invites/accept", authRateLimiter);
+app.use("/api/v1/tenant-invites", isAuth, tenantInviteProxy);
 app.use("/api/v1/activities", isAuth, activityProxy);
 app.use("/api/v1/integrations", integrationProxy);
 app.use("/api/v1/challenges", isAuth, challengeProxy);

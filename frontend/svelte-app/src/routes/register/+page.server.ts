@@ -4,11 +4,13 @@ import { registerInputSchema } from '$lib/schemas/auth.schema';
 import { registerUser } from '$lib/server/api/auth';
 import { ApiError } from '$lib/server/api/client';
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = ({ locals, url }) => {
 	if (locals.session?.tenantId) {
 		throw redirect(303, '/dashboard');
 	}
-	return {};
+	return {
+		inviteToken: url.searchParams.get('inviteToken') ?? ''
+	};
 };
 
 export const actions: Actions = {
@@ -16,24 +18,21 @@ export const actions: Actions = {
 		const formData = await request.formData();
 		const email = String(formData.get('email') ?? '').trim();
 		const password = String(formData.get('password') ?? '');
-		const firstName = String(formData.get('firstName') ?? '').trim();
-		const lastName = String(formData.get('lastName') ?? '').trim();
 		const tenantName = String(formData.get('tenantName') ?? '').trim();
+		const inviteToken = String(formData.get('inviteToken') ?? '').trim();
 
 		const parsed = registerInputSchema.safeParse({
 			email,
 			password,
-			firstName: firstName || undefined,
-			lastName: lastName || undefined,
-			tenantName: tenantName || undefined
+			tenantName: tenantName || undefined,
+			inviteToken: inviteToken || undefined
 		});
 
 		if (!parsed.success) {
 			return fail(400, {
 				email,
-				firstName,
-				lastName,
 				tenantName,
+				inviteToken,
 				error: parsed.error.issues[0]?.message ?? 'Please check the registration fields.'
 			});
 		}
@@ -45,9 +44,8 @@ export const actions: Actions = {
 			if (err instanceof ApiError) {
 				return fail(err.status >= 400 && err.status < 600 ? err.status : 400, {
 					email,
-					firstName,
-					lastName,
 					tenantName,
+					inviteToken,
 					error: err.message
 				});
 			}

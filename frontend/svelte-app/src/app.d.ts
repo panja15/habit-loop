@@ -2,8 +2,8 @@ import type { Role } from "./lib/schemas/auth.schema.js";
 
 export interface SessionTenant {
   id: string;
-  name?: string;
-  role?: Role;
+  name: string;
+  role: Role;
 }
 
 export interface SessionData {

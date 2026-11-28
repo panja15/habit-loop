@@ -17,10 +17,19 @@
 	);
 	const toastState = createToastState();
 	let mobileMenuOpen = $state(false);
+	let switcherOpen = $state(false);
+	let switcherAnnouncement = $state('');
 
 	$effect(() => {
 		sessionState.sync(data.session, data.correlationId);
 		mobileMenuOpen = false;
+		switcherOpen = false;
+		if (data.session?.tenantId) {
+			const active = data.session.tenants?.find((t) => t.id === data.session?.tenantId);
+			if (active) {
+				switcherAnnouncement = `Active workspace: ${active.name} (${data.session.role ?? active.role})`;
+			}
+		}
 	});
 
 	$effect(() => {
@@ -103,14 +112,65 @@
 
 					<div class="nav-actions">
 						{#if sessionState.activeTenant}
-							<span class="tenant-pill">
-								{sessionState.activeTenant.name}
-								{#if sessionState.session?.role}
-									<span class="tenant-role">({sessionState.session.role})</span>
+							<div class="ws-switcher">
+								<button
+									type="button"
+									class="btn btn-outline btn-sm ws-trigger"
+									aria-haspopup="menu"
+									aria-expanded={switcherOpen}
+									aria-controls="workspace-menu"
+									onclick={() => {
+										switcherOpen = !switcherOpen;
+									}}
+									onkeydown={(e) => {
+										if (e.key === 'Escape') switcherOpen = false;
+									}}
+								>
+									<span>{sessionState.activeTenant.name}</span>
+									<span class="tenant-role">({sessionState.session?.role ?? sessionState.activeTenant.role})</span>
+									<span aria-hidden="true">▾</span>
+								</button>
+
+								{#if switcherOpen}
+									<div
+										id="workspace-menu"
+										class="ws-menu"
+										role="menu"
+										tabindex="-1"
+										onkeydown={(e) => {
+											if (e.key === 'Escape') switcherOpen = false;
+										}}
+									>
+										<div class="ws-menu-label">Workspaces</div>
+										{#each sessionState.session?.tenants ?? [] as t (t.id)}
+											{#if t.id === sessionState.activeTenant.id}
+												<div class="ws-item active" role="menuitem">
+													<span>{t.name} ({t.role})</span>
+													<span class="ws-current">Current</span>
+												</div>
+											{:else}
+												<form method="POST" action="/select-tenant" class="ws-form">
+													<input type="hidden" name="tenantId" value={t.id} />
+													<input type="hidden" name="redirectTo" value="/dashboard" />
+													<button type="submit" class="ws-item ws-btn" role="menuitem">
+														<span>{t.name} ({t.role})</span>
+														<span>Open</span>
+													</button>
+												</form>
+											{/if}
+										{/each}
+										<div class="ws-divider"></div>
+										<a class="ws-item" role="menuitem" href="/workspaces/new">Create workspace</a>
+										<a class="ws-item" role="menuitem" href="/workspaces/join">Join with invite</a>
+										{#if sessionState.session?.role === 'admin'}
+											<a class="ws-item" role="menuitem" href="/settings/workspace">Workspace settings</a>
+										{/if}
+									</div>
 								{/if}
-							</span>
+							</div>
+						{:else}
+							<a class="switch-link" href="/select-tenant">Workspaces</a>
 						{/if}
-						<a class="switch-link" href="/select-tenant">Switch workspace</a>
 						<form method="POST" action="/logout">
 							<button class="btn btn-outline btn-sm" type="submit">Log out</button>
 						</form>
@@ -121,6 +181,7 @@
 	{/if}
 
 	<main id="main-content" class="container main-content">
+		<div class="sr-only" aria-live="polite">{switcherAnnouncement}</div>
 		{@render children()}
 	</main>
 
@@ -233,14 +294,72 @@
 		white-space: nowrap;
 	}
 
-	.tenant-pill {
-		font-size: 0.8125rem;
-		font-weight: 600;
-		padding: 0.25rem 0.6rem;
-		border-radius: var(--hl-radius-xs);
-		background: var(--hl-surface-muted);
+	.ws-switcher {
+		position: relative;
+	}
+
+	.ws-menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.35rem);
+		min-width: 240px;
+		background: var(--hl-surface);
 		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
+		box-shadow: var(--hl-shadow-md);
+		padding: var(--hl-space-2);
+		z-index: 40;
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+
+	.ws-menu-label {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: var(--hl-text-muted);
+		padding: 0.25rem 0.5rem;
+	}
+
+	.ws-item {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: var(--hl-space-2);
+		padding: 0.4rem 0.55rem;
+		border-radius: var(--hl-radius-xs);
+		font-size: 0.875rem;
 		color: var(--hl-text);
+		text-decoration: none;
+		width: 100%;
+		text-align: left;
+	}
+
+	.ws-btn {
+		background: none;
+		border: none;
+		font: inherit;
+		cursor: pointer;
+	}
+
+	.ws-item:hover {
+		background: var(--hl-surface-muted);
+	}
+
+	.ws-item.active {
+		background: var(--hl-info-bg);
+		color: var(--hl-info-fg);
+		font-weight: 600;
+	}
+
+	.ws-current {
+		font-size: 0.75rem;
+	}
+
+	.ws-divider {
+		height: 1px;
+		background: var(--hl-border);
+		margin: 0.25rem 0;
 	}
 
 	.tenant-role {

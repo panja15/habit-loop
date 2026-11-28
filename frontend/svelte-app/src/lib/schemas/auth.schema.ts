@@ -3,11 +3,17 @@ import { z } from "zod";
 export const roleSchema = z.enum(["admin", "member"]);
 export type Role = z.infer<typeof roleSchema>;
 
-export const registerInputSchema = z.object({
-  tenantName: z.string().trim().min(1, "Workspace name is required").max(150),
-  email: z.string().trim().email("Enter a valid email address").max(255),
-  password: z.string().min(8, "Password must be at least 8 characters"),
-});
+export const registerInputSchema = z
+  .object({
+    tenantName: z.string().trim().max(150).optional(),
+    inviteToken: z.string().trim().min(1).optional(),
+    email: z.string().trim().email("Enter a valid email address").max(255),
+    password: z.string().min(8, "Password must be at least 8 characters"),
+  })
+  .refine((data) => Boolean(data.inviteToken) || Boolean(data.tenantName && data.tenantName.length > 0), {
+    message: "Workspace name is required unless registering with an invite",
+    path: ["tenantName"],
+  });
 
 export const loginInputSchema = z.object({
   email: z.string().trim().email("Enter a valid email address"),

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import type { ActionData } from './$types';
+	import type { ActionData, PageData } from './$types';
 
-	let { form }: { form: ActionData } = $props();
+	let { data, form }: { data: PageData; form: ActionData } = $props();
+	const inviteToken = $derived(form?.inviteToken ?? data.inviteToken ?? '');
 </script>
 
 <section class="auth-card" aria-labelledby="register-heading">
@@ -20,7 +21,11 @@
 	</div>
 
 	<h1 id="register-heading">Create your HabitLoop account</h1>
-	<p class="subtitle">Start a workspace to track habits, streaks, and team challenges.</p>
+	<p class="subtitle">
+		{inviteToken
+			? 'Register with your workspace invite to join an existing team.'
+			: 'Start a workspace to track habits, streaks, and team challenges.'}
+	</p>
 
 	{#if form?.error}
 		<div class="alert alert-error" role="alert">{form.error}</div>
@@ -37,21 +42,23 @@
 			<input type="password" name="password" required minlength="8" autocomplete="new-password" />
 		</label>
 
-		<div class="row">
+		{#if inviteToken}
 			<label class="field">
-				<span>First name</span>
-				<input type="text" name="firstName" value={form?.firstName ?? ''} />
+				<span>Invite token</span>
+				<input type="text" name="inviteToken" value={inviteToken} />
 			</label>
+		{:else}
 			<label class="field">
-				<span>Last name</span>
-				<input type="text" name="lastName" value={form?.lastName ?? ''} />
+				<span>Workspace name</span>
+				<input
+					type="text"
+					name="tenantName"
+					required
+					placeholder="e.g. Personal Loop"
+					value={form?.tenantName ?? ''}
+				/>
 			</label>
-		</div>
-
-		<label class="field">
-			<span>Workspace name</span>
-			<input type="text" name="tenantName" required placeholder="e.g. Personal Loop" value={form?.tenantName ?? ''} />
-		</label>
+		{/if}
 
 		<button class="btn btn-primary" type="submit">Create account</button>
 	</form>
@@ -95,18 +102,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--hl-space-3);
-	}
-
-	.row {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: var(--hl-space-3);
-	}
-
-	@media (max-width: 480px) {
-		.row {
-			grid-template-columns: 1fr;
-		}
 	}
 
 	.auth-footer {

@@ -19,3 +19,20 @@ export const apiRateLimiter = rateLimit({
     );
   },
 });
+
+export const authRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: Number(process.env["AUTH_RATE_LIMIT_MAX"] || 20),
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  handler: (_req: Request, _res: Response, next: NextFunction): void => {
+    next(
+      new AppError(
+        "Too many authentication or invite attempts. Please try again later.",
+        429,
+        "RATE_LIMIT_EXCEEDED",
+      ),
+    );
+  },
+});

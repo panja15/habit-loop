@@ -81,7 +81,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 			throw redirect(303, `/login?redirectTo=${redirectTo}`);
 		}
 
-		if (!session.tenantId && pathname !== '/select-tenant') {
+		const allowsPreTenant =
+			pathname === '/select-tenant' ||
+			pathname === '/workspaces/new' ||
+			pathname === '/workspaces/join' ||
+			pathname === '/onboarding';
+
+		if (!session.tenantId && !allowsPreTenant) {
 			if (pathname.startsWith('/api/')) {
 				return new Response(JSON.stringify({ error: 'Tenant selection required' }), {
 					status: 403,
