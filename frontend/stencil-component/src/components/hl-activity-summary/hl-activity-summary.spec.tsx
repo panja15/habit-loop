@@ -11,6 +11,12 @@ describe("hl-activity-summary", () => {
     const titleBtn = page.root?.shadowRoot?.querySelector(".title-btn");
     expect(titleBtn?.textContent).toBe("Morning Run");
 
+    if (page.root) {
+      page.root.sparkline = [1, 0, 1, 1];
+      await page.waitForChanges();
+      expect(page.root.shadowRoot?.querySelector(".sparkline")).not.toBeNull();
+    }
+
     const logSpy = jest.fn();
     const openSpy = jest.fn();
     page.root?.addEventListener("hlLog", logSpy);

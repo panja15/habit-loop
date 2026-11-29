@@ -1,63 +1,136 @@
 import winston from "winston";
+
 import { config } from "../config/index.js";
 
-const SENSITIVE_FIELDS = [
-  "password",
-  "token",
-  "secret",
-  "authorization",
-  "jwt",
-  "cookie",
-  "creditcard",
-  "cardnumber",
-  "cvv",
-  "ssn",
-];
+const { combine, timestamp, printf } = winston.format;
 
-const maskSensitiveData = winston.format((info) => {
-  const seen = new WeakSet();
-
-  const sanitize = (obj) => {
-    if (obj === null || typeof obj !== "object") {
-      return obj;
-    }
-    if (seen.has(obj)) {
-      return "[Circular]";
-    }
-    seen.add(obj);
-
-    if (Array.isArray(obj)) {
-      return obj.map((item) => sanitize(item));
-    }
-
-    const sanitized = {};
-    for (const [key, value] of Object.entries(obj)) {
-      if (
-        SENSITIVE_FIELDS.some((field) => key.toLowerCase().includes(field))
-      ) {
-        sanitized[key] = "[REDACTED]";
-      } else if (typeof value === "object" && value !== null) {
-        sanitized[key] = sanitize(value);
-      } else {
-        sanitized[key] = value;
-      }
-    }
-    return sanitized;
-  };
-
-  return sanitize(info);
+export const buildLogMeta = (req, extra = {}) => ({
+  method: req?.method ?? null,
+  path: req?.originalUrl ?? req?.url ?? null,
+  correlationId:
+    req?.correlationId ??
+    req?.headers?.["x-correlation-id"] ??
+    req?.headers?.["x-request-id"] ??
+    null,
+  userId: req?.user?.sub ?? extra?.userId ?? null,
+  ...extra,
 });
 
+const SENSITIVE_KEYS = new Set([
+  "password",
+  "passwordhash",
+  "password_hash",
+  "newpassword",
+  "oldpassword",
+  "confirmpassword",
+  "token",
+  "refreshtoken",
+  "accesstoken",
+  "tokenhash",
+  "token_hash",
+  "sessiontoken",
+  "jwt",
+  "secret",
+  "jwt_access_secret",
+  "jwt_refresh_secret",
+  "jwt_internal_secret",
+  "authorization",
+  "auth",
+  "cookie",
+  "set-cookie",
+  "db_password",
+  "dbpassword",
+  "database_password",
+  "client_secret",
+  "clientsecret",
+]);
+
+const JWT_REGEX =
+  /eyJ[a-zA-Z0-9_-]{10,}\.eyJ[a-zA-Z0-9_-]{10,}\.[a-zA-Z0-9_-]+/g;
+const BEARER_REGEX = /Bearer\s+([^\s,;]+)/gi;
+const URI_PASSWORD_REGEX = /(:[\w.-]+@)/g;
+
+export const redactSecrets = (data, seen = new WeakSet()) => {
+  if (data === null || data === undefined) {
+    return data;
+  }
+
+  if (typeof data === "string") {
+    return data
+      .replace(BEARER_REGEX, "Bearer [REDACTED]")
+      .replace(JWT_REGEX, "[REDACTED_JWT]")
+      .replace(URI_PASSWORD_REGEX, ":[REDACTED]@");
+  }
+
+  if (typeof data !== "object") {
+    return data;
+  }
+
+  if (seen.has(data)) {
+    return "[Circular]";
+  }
+  seen.add(data);
+
+  if (Array.isArray(data)) {
+    return data.map((item) => redactSecrets(item, seen));
+  }
+
+  const redacted = {};
+  for (const [key, value] of Object.entries(data)) {
+    const normalizedKey = key.toLowerCase().replace(/[-_]/g, "");
+    if (
+      SENSITIVE_KEYS.has(key.toLowerCase()) ||
+      SENSITIVE_KEYS.has(normalizedKey)
+    ) {
+      redacted[key] = "[REDACTED]";
+    } else if (typeof value === "object" && value !== null) {
+      redacted[key] = redactSecrets(value, seen);
+    } else if (typeof value === "string") {
+      redacted[key] = redactSecrets(value, seen);
+    } else {
+      redacted[key] = value;
+    }
+  }
+
+  return redacted;
+};
+
+// Circular-safe JSON stringifier
+const safeStringify = (obj) => {
+  const seen = new WeakSet();
+  return JSON.stringify(obj, (key, value) => {
+    if (typeof value === "object" && value !== null) {
+      if (seen.has(value)) {
+        return "[Circular]";
+      }
+      seen.add(value);
+    }
+    return value;
+  });
+};
+
 export const logger = winston.createLogger({
-  level: config.LOG_LEVEL || "info",
-  format: winston.format.combine(
-    winston.format.timestamp(),
-    maskSensitiveData(),
-    winston.format.json()
+  level: config.LOG_LEVEL,
+  defaultMeta: { service: config.SERVICE_NAME },
+  format: combine(
+    timestamp(),
+    printf((info) => {
+      const redactedInfo = redactSecrets(info);
+      return safeStringify({
+        timestamp: redactedInfo.timestamp || new Date().toISOString(),
+        level: redactedInfo.level,
+        service: redactedInfo.service ?? config.SERVICE_NAME,
+        correlationId: redactedInfo.correlationId ?? null,
+        statusCode: redactedInfo.statusCode ?? null,
+        method: redactedInfo.method ?? null,
+        path: redactedInfo.path ?? null,
+        durationMs: redactedInfo.durationMs ?? null,
+        userId: redactedInfo.userId ?? null,
+        message: redactedInfo.message ?? null,
+        ...(redactedInfo.details ? { details: redactedInfo.details } : {}),
+      });
+    }),
   ),
-  defaultMeta: {
-    service: config.SERVICE_NAME,
-  },
   transports: [
     new winston.transports.Console(),
     new winston.transports.File({

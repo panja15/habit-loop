@@ -5,7 +5,7 @@ describe("hl-chart-widget", () => {
   it("renders empty state, loading state, SVG chart with accessible table, and emits hlPointSelect", async () => {
     const page = await newSpecPage({
       components: [HlChartWidget],
-      html: `<hl-chart-widget title="Daily Trend" empty-text="Nothing logged"></hl-chart-widget>`,
+      html: `<hl-chart-widget c-title="Daily Trend" empty-text="Nothing logged"></hl-chart-widget>`,
     });
 
     expect(page.root?.shadowRoot?.querySelector(".empty-text")?.textContent).toBe("Nothing logged");

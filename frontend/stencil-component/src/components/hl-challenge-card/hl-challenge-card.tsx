@@ -6,7 +6,7 @@ import { Component, Prop, Event, EventEmitter, h } from "@stencil/core";
   shadow: true,
 })
 export class HlChallengeCard {
-  @Prop() title = "";
+  @Prop() cTitle = "";
   @Prop() description = "";
   @Prop() visibility: "private" | "public" = "private";
   @Prop() phase = "active";
@@ -28,21 +28,36 @@ export class HlChallengeCard {
     this.hlOpen.emit();
   };
 
+  private getDaysLeftLabel(): string | null {
+    if (!this.endDate) return null;
+    const endMs = Date.parse(`${this.endDate.slice(0, 10)}T23:59:59.000Z`);
+    if (Number.isNaN(endMs)) return null;
+    const diffDays = Math.ceil((endMs - Date.now()) / (24 * 60 * 60 * 1000));
+    if (diffDays < 0) return "Ended";
+    if (diffDays === 0) return "Ends today";
+    return `${diffDays}d left`;
+  }
+
   render() {
     const pct =
       this.progress !== undefined && this.targetCount > 0
         ? Math.min(100, Math.round((this.progress / this.targetCount) * 100))
         : null;
+    const daysLeft = this.getDaysLeftLabel();
+    const ringRadius = 15;
+    const ringCircumference = 2 * Math.PI * ringRadius;
+    const ringOffset =
+      pct !== null ? ringCircumference * (1 - pct / 100) : ringCircumference;
 
     return (
-      <article class="card" aria-label={`Challenge ${this.title}`}>
+      <article class="card" aria-label={`Challenge ${this.cTitle}`}>
         <header class="header">
           <button type="button" class="title-btn" onClick={this.handleOpen}>
-            {this.title || "Untitled challenge"}
+            {this.cTitle || "Untitled challenge"}
           </button>
           <div class="badges">
+            {daysLeft && <span class="badge days-left">{daysLeft}</span>}
             <span class="badge visibility">{this.visibility}</span>
-            <span class="badge phase">{this.phase}</span>
           </div>
         </header>
 
@@ -55,6 +70,21 @@ export class HlChallengeCard {
 
         {pct !== null && (
           <div class="progress-wrap">
+            <svg class="progress-ring" viewBox="0 0 38 38" aria-hidden="true">
+              <circle class="ring-track" cx="19" cy="19" r={ringRadius} stroke-width="4" fill="none" />
+              <circle
+                class="ring-fill"
+                cx="19"
+                cy="19"
+                r={ringRadius}
+                stroke-width="4"
+                fill="none"
+                stroke-linecap="round"
+                stroke-dasharray={ringCircumference}
+                stroke-dashoffset={ringOffset}
+                transform="rotate(-90 19 19)"
+              />
+            </svg>
             <div
               class="progress-bar"
               role="progressbar"

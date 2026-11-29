@@ -52,10 +52,21 @@ export class ChallengeService {
 
     const results = await Promise.all(
       challenges.map(async (c) => {
-        const participantCount = await Participation.count({
-          where: { challengeId: c.id, status: { [Op.ne]: "left" } },
-        });
-        return serializeChallengeForCaller(c, user.tenantId, participantCount);
+        const [participantCount, myParticipation] = await Promise.all([
+          Participation.count({
+            where: { challengeId: c.id, status: { [Op.ne]: "left" } },
+          }),
+          Participation.findOne({
+            where: { challengeId: c.id, userId: user.userId, status: { [Op.ne]: "left" } },
+          }),
+        ]);
+        const serialized = serializeChallengeForCaller(c, user.tenantId, participantCount);
+        if (!serialized) return null;
+        return {
+          ...serialized,
+          isJoined: Boolean(myParticipation),
+          currentProgress: myParticipation ? myParticipation.progressCount : 0,
+        };
       })
     );
 
@@ -68,9 +79,14 @@ export class ChallengeService {
       throw new AppError("Challenge not found", 404);
     }
 
-    const participantCount = await Participation.count({
-      where: { challengeId: challenge.id, status: { [Op.ne]: "left" } },
-    });
+    const [participantCount, myParticipation] = await Promise.all([
+      Participation.count({
+        where: { challengeId: challenge.id, status: { [Op.ne]: "left" } },
+      }),
+      Participation.findOne({
+        where: { challengeId: challenge.id, userId: user.userId, status: { [Op.ne]: "left" } },
+      }),
+    ]);
 
     const serialized = serializeChallengeForCaller(challenge, user.tenantId, participantCount);
     if (!serialized) {
@@ -78,7 +94,11 @@ export class ChallengeService {
       throw new AppError("Challenge not found", 404);
     }
 
-    return serialized;
+    return {
+      ...serialized,
+      isJoined: Boolean(myParticipation),
+      currentProgress: myParticipation ? myParticipation.progressCount : 0,
+    };
   }
 
   static async updateChallenge(id, data, user) {

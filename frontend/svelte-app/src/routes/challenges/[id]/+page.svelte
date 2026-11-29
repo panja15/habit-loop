@@ -65,8 +65,13 @@
 		{:else}
 			<ol class="board tnum">
 				{#each data.leaderboard as row (row.userId)}
-					<li>
-						<span>{row.userId}</span>
+					<li class:you-row={row.userId === data.currentUserId}>
+						<span>
+							{row.userId === data.currentUserId ? 'You' : row.userId}
+							{#if row.userId === data.currentUserId}
+								<span class="you-badge">You</span>
+							{/if}
+						</span>
 						<strong>{row.completedCount}</strong>
 					</li>
 				{/each}
@@ -131,8 +136,23 @@
 	.board li {
 		display: flex;
 		justify-content: space-between;
-		padding-block: var(--hl-space-2);
+		padding: var(--hl-space-2);
 		border-bottom: 1px solid var(--hl-border);
+	}
+
+	.board li.you-row {
+		background: var(--hl-info-bg);
+		border-radius: var(--hl-radius-xs);
+		font-weight: 600;
+	}
+
+	.you-badge {
+		margin-left: 0.4rem;
+		font-size: 0.72rem;
+		padding: 0.1rem 0.45rem;
+		border-radius: var(--hl-radius-xs);
+		background: var(--hl-primary);
+		color: var(--hl-primary-fg);
 	}
 
 	.participant-list {

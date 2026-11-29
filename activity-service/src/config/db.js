@@ -4,15 +4,11 @@ import { config } from "./index.js";
 import { logger } from "../utils/logger.js";
 
 const sequelize = new Sequelize(
-  config.DB_NAME,
-  config.DB_USER,
-  config.DB_PASSWORD,
+  config.DB_URL,
   {
-    host: config.DB_HOST,
-    port: Number(config.DB_PORT),
     dialect: "postgres",
-    logging: false,
     schema: config.DB_SCHEMA,
+    logging: false,
     dialectOptions: {
       ssl: {
         require: true,

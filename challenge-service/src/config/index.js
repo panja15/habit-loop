@@ -17,6 +17,7 @@ export const config = {
   DISCOVERY_SERVICE_PORT: process.env.DISCOVERY_SERVICE_PORT || "8500",
   HEALTH_CHECK_INTERVAL: process.env.HEALTH_CHECK_INTERVAL || "10s",
 
+  DB_URL: process.env.DB_URL,
   DB_HOST: process.env.DB_HOST || "localhost",
   DB_PORT: Number(process.env.DB_PORT) || 5432,
   DB_NAME: process.env.DB_NAME || "postgres",

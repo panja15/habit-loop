@@ -1,6 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getUserStreaks, getUserSummary, getUserTrends } from '$lib/server/api/analytics';
+import {
+	getTenantSummary,
+	getUserStreaks,
+	getUserSummary,
+	getUserTiming,
+	getUserTrends
+} from '$lib/server/api/analytics';
 import type { DailyTrend } from '$lib/schemas/analytics.schema';
 
 function aggregateWeeklyTrends(trends: DailyTrend[]): Array<{ week: string; completed: number; missed: number }> {
@@ -28,10 +34,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	}
 	const granularity = url.searchParams.get('granularity') === 'week' ? 'week' : 'day';
 
-	const [summaryRes, streaksRes, trendsRes] = await Promise.allSettled([
+	const [summaryRes, streaksRes, trendsRes, timingRes, tenantRes] = await Promise.allSettled([
 		getUserSummary(locals.session.userId, locals.session.accessToken, locals.correlationId),
 		getUserStreaks(locals.session.userId, locals.session.accessToken, locals.correlationId),
-		getUserTrends(locals.session.userId, locals.session.accessToken, locals.correlationId)
+		getUserTrends(locals.session.userId, locals.session.accessToken, locals.correlationId),
+		getUserTiming(locals.session.accessToken, locals.correlationId),
+		locals.session.role === 'admin'
+			? getTenantSummary(locals.session.accessToken, locals.correlationId)
+			: Promise.resolve(null)
 	]);
 
 	const summary =
@@ -41,12 +51,22 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const streaks = streaksRes.status === 'fulfilled' ? streaksRes.value : [];
 	const dailyTrends = trendsRes.status === 'fulfilled' ? trendsRes.value : [];
 	const weeklyTrends = aggregateWeeklyTrends(dailyTrends);
+	const timing = timingRes.status === 'fulfilled' ? timingRes.value : null;
+	const tenantSummary = tenantRes.status === 'fulfilled' ? tenantRes.value : null;
+	const unavailable =
+		summaryRes.status === 'rejected' ||
+		streaksRes.status === 'rejected' ||
+		trendsRes.status === 'rejected';
 
 	return {
 		granularity,
 		summary,
 		streaks,
 		dailyTrends,
-		weeklyTrends
+		weeklyTrends,
+		timing,
+		timingUnavailable: timingRes.status === 'rejected',
+		tenantSummary,
+		unavailable
 	};
 };

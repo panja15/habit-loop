@@ -35,7 +35,8 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 			challenge: challenge.value,
 			participants: participantsRes.status === 'fulfilled' ? participantsRes.value : [],
 			activities: activitiesRes.status === 'fulfilled' ? activitiesRes.value.items : [],
-			leaderboard: leaderboardRes.status === 'fulfilled' ? leaderboardRes.value : []
+			leaderboard: leaderboardRes.status === 'fulfilled' ? leaderboardRes.value : [],
+			currentUserId: locals.session.userId
 		};
 	} catch (err) {
 		if (err instanceof ApiError && err.status === 404) {

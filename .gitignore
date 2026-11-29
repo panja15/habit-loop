@@ -1,0 +1,108 @@
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Package manager
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+!**/.env.template
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Build output
+dist/
+build/
+out/
+.next/
+.svelte-kit/
+.vercel/
+.netlify/
+coverage/
+.nyc_output/
+*.tsbuildinfo
+
+# StencilJS
+www/
+loader/
+
+# Test and temporary files
+.tmp/
+.temp/
+.cache/
+*.swp
+*.swo
+*.bak
+*.orig
+.DS_Store
+Thumbs.db
+tests/
+
+# IDE and editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Docker
+.docker/
+docker-compose.override.yml
+
+# Database and local persistence
+data/
+database-data/
+postgres-data/
+redis-data/
+rabbitmq-data/
+dynamodb-data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Local infrastructure state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+
+# OS files
+Desktop.ini
+
+# Generated reports and exports
+*.csv.tmp
+*.xlsx.tmp
+database/
+temp/
+docs/
+logs/

@@ -58,12 +58,14 @@ declare module "svelte/elements" {
       missedCount?: number;
       "last-logged-at"?: string;
       lastLoggedAt?: string;
+      sparkline?: number[];
       loading?: boolean;
       onhlLog?: (event: CustomEvent<{ status: "completed" | "missed" }>) => void;
       onhlOpen?: (event: CustomEvent<void>) => void;
     };
     "hl-challenge-card": {
-      title?: string;
+      "c-title"?: string;
+      cTitle?: string;
       description?: string;
       visibility?: "private" | "public";
       phase?: string;
@@ -94,7 +96,8 @@ declare module "svelte/elements" {
     };
     "hl-chart-widget": {
       type?: "line" | "bar";
-      title?: string;
+      "c-title"?: string;
+      cTitle?: string;
       labels?: string[];
       series?: Array<{ name: string; values: number[]; color?: string }>;
       unit?: string;

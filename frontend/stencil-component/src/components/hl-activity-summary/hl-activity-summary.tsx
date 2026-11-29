@@ -18,6 +18,7 @@ export class HlActivitySummary {
   @Prop() completedCount = 0;
   @Prop() missedCount = 0;
   @Prop() lastLoggedAt = "";
+  @Prop() sparkline: number[] = [];
   @Prop() loading = false;
 
   @Event() hlLog!: EventEmitter<ActivityLogEventDetail>;
@@ -83,6 +84,28 @@ export class HlActivitySummary {
             <dd>{this.missedCount}</dd>
           </div>
         </dl>
+
+        {Array.isArray(this.sparkline) && this.sparkline.length > 0 && (
+          <div class="spark-row" aria-hidden="true">
+            <svg
+              class="sparkline"
+              viewBox={`0 0 ${Math.max(this.sparkline.length * 10, 10)} 20`}
+              preserveAspectRatio="none"
+            >
+              {this.sparkline.map((v, idx) => (
+                <rect
+                  x={idx * 10 + 1}
+                  y={v > 0 ? 3 : 14}
+                  width="7"
+                  height={v > 0 ? 15 : 4}
+                  rx="2"
+                  class={v > 0 ? "spark-bar on" : "spark-bar off"}
+                />
+              ))}
+            </svg>
+            <span class="spark-caption">{this.sparkline.length}d cadence</span>
+          </div>
+        )}
 
         {this.lastLoggedAt && (
           <p class="last-logged">Last logged: {this.lastLoggedAt}</p>

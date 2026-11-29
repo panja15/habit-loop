@@ -37,7 +37,7 @@ HEALTH_CHECK_INTERVAL=10s
 DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=postgres
-DB_USER=postgres
+DB_USER=postgres.lciaptvihbvtekefgrxn
 DB_PASSWORD=your_db_password
 DB_SCHEMA=activity_schema
 

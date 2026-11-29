@@ -18,8 +18,7 @@ const app = express();
 app.use(correlationIdMiddleware);
 
 // Webhook raw-body preservation before JSON parsing
-app.use(
-  "/api/v1/integrations/webhooks",
+const webhookMiddleware = [
   express.raw({ type: "*/*", limit: "64kb" }),
   (req, res, next) => {
     req.rawBody = Buffer.isBuffer(req.body)
@@ -33,7 +32,10 @@ app.use(
     next();
   },
   webhookRoutes,
-);
+];
+
+app.use("/api/v1/integrations/webhooks", ...webhookMiddleware);
+app.use("/api/v1/integration-service/webhooks", ...webhookMiddleware);
 
 // Standard JSON parser for other endpoints
 app.use(express.json({ limit: "100kb" }));
@@ -47,8 +49,9 @@ app.get("/health", async (req, res) => {
   });
 });
 
-// Mount integration CRUD & link routes
+// Mount integration CRUD & link routes (supports both /api/v1/integrations and gateway proxy prefix)
 app.use("/api/v1/integrations", integrationRoutes);
+app.use("/api/v1/integration-service", integrationRoutes);
 
 // 404 handler
 app.use((req, res, next) => {

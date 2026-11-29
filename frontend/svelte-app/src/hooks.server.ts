@@ -29,7 +29,7 @@ function buildCsp(nonce: string): string {
 		`style-src ${styleSrc}`,
 		`img-src ${imgSrc}`,
 		"connect-src 'self'",
-		"font-src 'self'",
+		"font-src 'self' data:",
 		"object-src 'none'",
 		"base-uri 'self'",
 		"form-action 'self'",
@@ -100,7 +100,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 
 	const response = await resolve(event, {
-		transformPageChunk: ({ html }) => html.replaceAll('%sveltekit.nonce%', nonce)
+		transformPageChunk: ({ html }) =>
+			html
+				.replaceAll('%sveltekit.nonce%', nonce)
+				.replace(/<script(?![^>]*\bnonce=)/gi, `<script nonce="${nonce}"`)
 	});
 
 	response.headers.set('X-Correlation-ID', correlationId);

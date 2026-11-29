@@ -2,7 +2,7 @@ import amqplib from "amqplib";
 import { Op } from "sequelize";
 import { config } from "../../config/index.js";
 import { sequelize, Challenge, Participation, ProcessedEvent } from "../../models/index.js";
-import { logger } from "../../utils/logger.js";
+import { buildLogMeta, logger } from "../../utils/logger.js";
 
 export class ActivityConsumer {
   constructor() {
@@ -13,7 +13,7 @@ export class ActivityConsumer {
 
   async connectAndConsume() {
     if (!config.EVENT_CONSUMER_ENABLED) {
-      logger.info({ message: "Activity consumer disabled by config" });
+      logger.info({ ...buildLogMeta, message: "Activity consumer disabled by config" });
       return;
     }
 
@@ -22,7 +22,7 @@ export class ActivityConsumer {
       this.channel = await this.connection.createChannel();
 
       this.connection.on("error", (err) => {
-        logger.error({ message: `RabbitMQ consumer connection error: ${err.message}` });
+        logger.error({ ...buildLogMeta, message: `RabbitMQ consumer connection error: ${err.message}` });
       });
 
       // 1. Declare Main Topic Exchange and DLX
@@ -64,6 +64,7 @@ export class ActivityConsumer {
           this.channel.ack(msg);
         } catch (err) {
           logger.error({
+            ...buildLogMeta,
             message: `Failed to process message from ${config.QUEUE_NAME}: ${err.message}`,
           });
           // Reject without requeue -> routes to DLX
@@ -72,10 +73,12 @@ export class ActivityConsumer {
       });
 
       logger.info({
+        ...buildLogMeta,
         message: `ActivityConsumer listening on queue ${config.QUEUE_NAME}`,
       });
     } catch (err) {
       logger.error({
+        ...buildLogMeta,
         message: `Failed to initialize ActivityConsumer: ${err.message}`,
       });
     }
@@ -96,7 +99,7 @@ export class ActivityConsumer {
       const existing = await ProcessedEvent.findByPk(eventId, { transaction: t });
       if (existing) {
         await t.commit();
-        logger.info({ message: `Event ${eventId} already processed, skipping` });
+        logger.info({ ...buildLogMeta, message: `Event ${eventId} already processed, skipping` });
         return;
       }
 
@@ -150,6 +153,7 @@ export class ActivityConsumer {
           );
 
           logger.info({
+            ...buildLogMeta,
             message: `Participation ${p.id} progress updated to ${newCount}/${challenge.targetCount}`,
           });
         }
@@ -166,7 +170,7 @@ export class ActivityConsumer {
     try {
       if (this.channel) await this.channel.close();
       if (this.connection) await this.connection.close();
-    } catch (_) {}
+    } catch (_) { }
   }
 }
 

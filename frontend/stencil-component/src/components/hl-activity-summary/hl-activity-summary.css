@@ -7,11 +7,41 @@
   background: var(--hl-surface, #ffffff);
   color: var(--hl-text, #111823);
   border: 1px solid var(--hl-border, #d0d8e2);
-  border-radius: var(--hl-radius-md, 10px);
+  border-radius: var(--hl-radius-sm, 6px);
   padding: var(--hl-space-4, 1rem);
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.65rem;
+  transition: border-color 140ms ease;
+}
+
+.card:hover {
+  border-color: var(--hl-primary, #1749b3);
+}
+
+.spark-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sparkline {
+  width: 72px;
+  height: 20px;
+  display: block;
+}
+
+.spark-bar.on {
+  fill: var(--hl-primary, #1749b3);
+}
+
+.spark-bar.off {
+  fill: var(--hl-border, #d0d8e2);
+}
+
+.spark-caption {
+  font-size: 0.75rem;
+  color: var(--hl-text-muted, #4a5568);
 }
 
 .header {

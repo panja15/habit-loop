@@ -8,6 +8,19 @@
 	import type { LayoutData } from './$types';
 	import { createSessionState } from '$lib/state/session.svelte';
 	import { createToastState } from '$lib/state/toast.svelte';
+	import {
+		defineCustomElementHlActivitySummary,
+		defineCustomElementHlChallengeCard,
+		defineCustomElementHlChartWidget,
+		defineCustomElementHlPartnerTile
+	} from '@tushar.panja15/habitloop-component/components';
+
+	if (browser) {
+		defineCustomElementHlActivitySummary();
+		defineCustomElementHlChallengeCard();
+		defineCustomElementHlChartWidget();
+		defineCustomElementHlPartnerTile();
+	}
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 
@@ -32,22 +45,18 @@
 		}
 	});
 
-	$effect(() => {
-		if (browser) {
-			void import('@tushar.panja15/habitloop-component/loader').then(({ defineCustomElements }) => {
-				defineCustomElements(window);
-			});
-		}
-	});
-
 	const navItems = [
-		{ href: '/dashboard', label: 'Dashboard' },
-		{ href: '/activities', label: 'Activities' },
-		{ href: '/challenges', label: 'Challenges' },
-		{ href: '/integrations', label: 'Integrations' },
-		{ href: '/recommendations', label: 'Recommendations' },
-		{ href: '/analytics', label: 'Analytics' }
-	];
+		{ href: '/dashboard', label: 'Dashboard', icon: 'ring' },
+		{ href: '/activities', label: 'Activities', icon: 'check' },
+		{ href: '/challenges', label: 'Challenges', icon: 'flag' },
+		{ href: '/integrations', label: 'Integrations', icon: 'plug' },
+		{ href: '/recommendations', label: 'Recommendations', icon: 'spark' },
+		{ href: '/analytics', label: 'Analytics', icon: 'chart' }
+	] as const;
+
+	const userInitial = $derived(
+		(sessionState.session?.email?.[0] ?? sessionState.activeTenant?.name?.[0] ?? 'U').toUpperCase()
+	);
 </script>
 
 <svelte:head>
@@ -103,7 +112,31 @@
 										href={item.href}
 										aria-current={page.url.pathname.startsWith(item.href) ? 'page' : undefined}
 									>
-										{item.label}
+										<svg class="nav-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+											{#if item.icon === 'ring'}
+												<circle cx="12" cy="12" r="9" />
+												<path d="M12 7v5l3 2" />
+											{:else if item.icon === 'check'}
+												<path d="M9 11l3 3L22 4" />
+												<path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+											{:else if item.icon === 'flag'}
+												<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+												<line x1="4" y1="22" x2="4" y2="15" />
+											{:else if item.icon === 'plug'}
+												<path d="M12 22v-5" />
+												<path d="M9 8V2" />
+												<path d="M15 8V2" />
+												<path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+											{:else if item.icon === 'spark'}
+												<circle cx="12" cy="12" r="9" />
+												<path d="M12 8v4l2 2" />
+											{:else}
+												<line x1="18" y1="20" x2="18" y2="10" />
+												<line x1="12" y1="20" x2="12" y2="4" />
+												<line x1="6" y1="20" x2="6" y2="14" />
+											{/if}
+										</svg>
+										<span>{item.label}</span>
 									</a>
 								</li>
 							{/each}
@@ -111,6 +144,9 @@
 					</nav>
 
 					<div class="nav-actions">
+						<span class="avatar-pill" title={sessionState.session?.email ?? 'Account'} aria-hidden="true">
+							{userInitial}
+						</span>
 						{#if sessionState.activeTenant}
 							<div class="ws-switcher">
 								<button
@@ -261,18 +297,44 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 	}
 
 	.nav-list a {
-		display: inline-block;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
 		text-decoration: none;
 		color: var(--hl-text-muted);
 		font-weight: 500;
 		font-size: 0.875rem;
-		padding: 0.35rem 0.6rem;
+		padding: 0.38rem 0.6rem;
 		border-radius: var(--hl-radius-sm);
 		white-space: nowrap;
+		transition: background-color 140ms ease, color 140ms ease, transform 90ms ease;
+	}
+
+	.nav-list a:active {
+		transform: scale(0.98);
+	}
+
+	.nav-icon {
+		flex-shrink: 0;
+		opacity: 0.85;
+	}
+
+	.avatar-pill {
+		width: 28px;
+		height: 28px;
+		border-radius: 999px;
+		background: var(--hl-info-bg);
+		color: var(--hl-info-fg);
+		font-size: 0.75rem;
+		font-weight: 700;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--hl-border);
 	}
 
 	.nav-list a:hover {

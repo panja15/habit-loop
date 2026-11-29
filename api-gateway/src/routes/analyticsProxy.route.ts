@@ -56,6 +56,7 @@ export const analyticsProxy = createProxyMiddleware<Request, Response>({
     );
   },
   changeOrigin: true,
+  pathRewrite: (_path, req) => req.originalUrl || `/api/v1/analytics${_path}`,
   on: {
     proxyReq: (proxyReq: ClientRequest, req: Request) => {
       if (req.correlationId) {

@@ -23,6 +23,7 @@
 				completed-count={42}
 				missed-count={3}
 				last-logged-at="2026-11-27T06:42:00Z"
+				sparkline={[1, 1, 0, 1, 1, 1, 1]}
 			></hl-activity-summary>
 
 			<hl-activity-summary
@@ -43,7 +44,7 @@
 		<h2>Challenge Card (active, joined, extreme target)</h2>
 		<div class="grid grid-cards">
 			<hl-challenge-card
-				title="30-Day Dawn Loop"
+				c-title="30-Day Dawn Loop"
 				description="Log any outdoor run or walk before 08:00 UTC."
 				visibility="public"
 				start-date="2026-11-01"
@@ -55,7 +56,7 @@
 			></hl-challenge-card>
 
 			<hl-challenge-card
-				title="Annual 1000-Session Consistency Marathon"
+				c-title="Annual 1000-Session Consistency Marathon"
 				description="Long-horizon cadence challenge."
 				visibility="private"
 				start-date="2026-01-01"
@@ -93,27 +94,27 @@
 		<div class="grid grid-cards">
 			<hl-chart-widget
 				type="bar"
-				title="7-day cadence (UTC)"
+				c-title="7-day cadence (UTC)"
 				labels={sampleLabels}
 				series={sampleSeries}
 			></hl-chart-widget>
 
 			<hl-chart-widget
 				type="line"
-				title="Extreme values"
+				c-title="Extreme values"
 				labels={sampleLabels}
 				series={extremeSeries}
 			></hl-chart-widget>
 
 			<hl-chart-widget
 				type="bar"
-				title="Empty chart"
+				c-title="Empty chart"
 				labels={[]}
 				series={[]}
 				empty-text="No logs recorded yet."
 			></hl-chart-widget>
 
-			<hl-chart-widget loading={true} title="Loading chart"></hl-chart-widget>
+			<hl-chart-widget loading={true} c-title="Loading chart"></hl-chart-widget>
 		</div>
 	</section>
 </div>

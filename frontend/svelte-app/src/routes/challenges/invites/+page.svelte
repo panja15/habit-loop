@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidateAll } from '$app/navigation';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -16,7 +17,15 @@
 		<div class="alert alert-success" role="status">{form.successMessage}</div>
 	{/if}
 
-	{#if data.invites.length === 0}
+	{#if data.unavailable}
+		<div class="empty-panel" role="status">
+			<h2>Invites are unavailable right now</h2>
+			<p class="muted">We could not load challenge invites from the server. Please try again in a moment.</p>
+			<button type="button" class="btn btn-primary" onclick={() => void invalidateAll()}>
+				Retry
+			</button>
+		</div>
+	{:else if data.invites.length === 0}
 		<div class="empty-panel">
 			<h2>No pending invites</h2>
 			<p class="muted">When a teammate invites you to a challenge, it will appear here.</p>

@@ -3,6 +3,9 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [sveltekit()],
+  optimizeDeps: {
+    exclude: ["@tushar.panja15/habitloop-component"],
+  },
   test: {
     environment: "jsdom",
     globals: true,

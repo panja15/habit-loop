@@ -3,6 +3,24 @@
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
+	let copied = $state(false);
+
+	function buildTestCurl(integrationId: string, provider: string, secret: string): string {
+		const ts = Math.floor(Date.now() / 1000);
+		return `curl -X POST http://localhost:3000/api/v1/integrations/webhooks/${provider} -H "Content-Type: application/json" -H "x-habitloop-integration-id: ${integrationId}" -H "x-habitloop-timestamp: ${ts}" -H "x-habitloop-signature: <hmac-sha256-of-${secret.slice(0, 8)}...>" -d '{"externalEventId":"test-1","externalAccountId":"demo-runner-01","eventType":"activity.created"}'`;
+	}
+
+	async function copyText(text: string): Promise<void> {
+		try {
+			await navigator.clipboard.writeText(text);
+			copied = true;
+			setTimeout(() => {
+				copied = false;
+			}, 2000);
+		} catch {
+			copied = false;
+		}
+	}
 </script>
 
 <section class="page-header">
@@ -21,6 +39,14 @@
 		<strong>Save this webhook secret now. It will not be shown again:</strong>
 		<code>{form.oneTimeSecret}</code>
 		{#if form.createdIntegration}
+			{@const cmd = buildTestCurl(form.createdIntegration.id, form.createdIntegration.provider, form.oneTimeSecret)}
+			<div class="curl-box">
+				<span class="muted">Test webhook command:</span>
+				<code>{cmd}</code>
+				<button type="button" class="btn btn-outline btn-xs" onclick={() => void copyText(cmd)}>
+					{copied ? 'Copied' : 'Copy command'}
+				</button>
+			</div>
 			<a class="btn btn-outline" href={`/integrations/${form.createdIntegration.id}`}>Configure activity links</a>
 		{/if}
 	</div>
@@ -40,6 +66,7 @@
 					<hl-partner-tile
 						provider={integration.provider}
 						name={integration.name}
+						last-event-at={integration.updatedAt ?? ''}
 						status={integration.status === 'inactive' || integration.status === 'revoked'
 							? integration.status
 							: 'active'}
@@ -67,10 +94,18 @@
 			</label>
 			<label class="field">
 				<span>Display name</span>
-				<input type="text" name="name" required placeholder="My Strava Sync" />
+				<input type="text" name="name" required placeholder="Morning Run Sync" />
 			</label>
 			<button class="btn btn-primary" type="submit">Create integration</button>
 		</form>
+		<div class="next-box">
+			<h3>What happens next</h3>
+			<p class="muted">
+				1. We generate a one-time HMAC secret for verifying incoming webhooks.
+				2. Link an external account ID and event type to one of your habits.
+				3. Matching webhook events automatically log habit completions and update your loop.
+			</p>
+		</div>
 	</section>
 </div>
 
@@ -140,5 +175,33 @@
 		background: var(--hl-surface);
 		border: 1px solid var(--hl-border);
 		border-radius: var(--hl-radius-md);
+	}
+
+	.curl-box {
+		display: flex;
+		flex-direction: column;
+		gap: var(--hl-space-2);
+		align-items: flex-start;
+	}
+
+	.next-box {
+		margin-top: var(--hl-space-4);
+		padding-top: var(--hl-space-3);
+		border-top: 1px solid var(--hl-border);
+	}
+
+	.next-box h3 {
+		font-size: 0.9375rem;
+		margin-bottom: var(--hl-space-1);
+	}
+
+	.next-box p {
+		margin: 0;
+		font-size: 0.875rem;
+	}
+
+	.btn-xs {
+		padding: 0.25rem 0.6rem;
+		font-size: 0.75rem;
 	}
 </style>

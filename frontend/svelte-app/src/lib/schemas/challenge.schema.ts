@@ -12,7 +12,8 @@ export const challengeSchema = z.object({
 	participantCount: z.number().optional(),
 	currentProgress: z.number().optional(),
 	isJoined: z.boolean().optional(),
-	createdBy: z.string().optional()
+	createdBy: z.string().optional(),
+	creatorUserId: z.string().optional()
 });
 
 export const challengeInviteSchema = z.object({

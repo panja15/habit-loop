@@ -24,7 +24,7 @@ export interface ChartPointSelectDetail {
 })
 export class HlChartWidget {
   @Prop() type: "line" | "bar" = "bar";
-  @Prop() title = "";
+  @Prop() cTitle = "";
   @Prop() labels: string[] = [];
   @Prop() series: ChartSeries[] = [];
   @Prop() unit = "";
@@ -55,17 +55,17 @@ export class HlChartWidget {
   private buildSummaryAriaLabel(): string {
     const firstSeries = this.series[0];
     if (!firstSeries || this.labels.length === 0) {
-      return `${this.title || "Chart"}: ${this.emptyText}`;
+      return `${this.cTitle || "Chart"}: ${this.emptyText}`;
     }
     const total = firstSeries.values.reduce((acc, v) => acc + v, 0);
-    return `${this.title || "Chart"} (${this.type}): ${this.labels.length} points, ${firstSeries.name} total ${total}${this.unit ? ` ${this.unit}` : ""}`;
+    return `${this.cTitle || "Chart"} (${this.type}): ${this.labels.length} points, ${firstSeries.name} total ${total}${this.unit ? ` ${this.unit}` : ""}`;
   }
 
   render() {
     if (this.loading) {
       return (
-        <section class="widget loading" aria-busy="true" aria-label={`Loading ${this.title || "chart"}`}>
-          {this.title && <h3 class="title">{this.title}</h3>}
+        <section class="widget loading" aria-busy="true" aria-label={`Loading ${this.cTitle || "chart"}`}>
+          {this.cTitle && <h3 class="title">{this.cTitle}</h3>}
           <div class="skeleton"></div>
         </section>
       );
@@ -77,8 +77,8 @@ export class HlChartWidget {
 
     if (!hasData) {
       return (
-        <section class="widget empty" aria-label={this.title || "Empty chart"}>
-          {this.title && <h3 class="title">{this.title}</h3>}
+        <section class="widget empty" aria-label={this.cTitle || "Empty chart"}>
+          {this.cTitle && <h3 class="title">{this.cTitle}</h3>}
           <p class="empty-text">{this.emptyText}</p>
         </section>
       );
@@ -103,7 +103,7 @@ export class HlChartWidget {
 
     return (
       <section class="widget">
-        {this.title && <h3 class="title">{this.title}</h3>}
+        {this.cTitle && <h3 class="title">{this.cTitle}</h3>}
 
         <div class="legend" aria-hidden="true">
           {this.series.map((s, idx) => (
@@ -207,7 +207,7 @@ export class HlChartWidget {
         </svg>
 
         <table class="sr-only">
-          <caption>{this.title || "Chart Data"}</caption>
+          <caption>{this.cTitle || "Chart Data"}</caption>
           <thead>
             <tr>
               <th scope="col">Label</th>

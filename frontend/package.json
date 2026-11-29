@@ -14,7 +14,8 @@
     "check": "npm run check --workspace=svelte-app",
     "lint": "eslint .",
     "test": "npm run test --workspace=stencil-component && npm run test --workspace=svelte-app",
-    "test:e2e": "npm run test:e2e --workspace=svelte-app"
+    "test:e2e": "npm run test:e2e --workspace=svelte-app",
+    "seed:demo": "node scripts/seed-demo.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

@@ -40,6 +40,44 @@
 		}
 	]);
 
+	let selectedDay = $state<string | null>(null);
+
+	const cadenceDays = $derived.by(() => {
+		const trendByDate = new Map(dashboard.trends.map((t) => [t.date, t]));
+		const out: Array<{ date: string; label: string; completed: number; missed: number }> = [];
+		for (let i = 6; i >= 0; i--) {
+			const d = new Date(Date.now() - i * 86400000);
+			const iso = d.toISOString().slice(0, 10);
+			const trend = trendByDate.get(iso);
+			const logCompleted = dashboard.recentLogs.filter(
+				(l) => l.occurredAt.slice(0, 10) === iso && l.status === 'completed'
+			).length;
+			const logMissed = dashboard.recentLogs.filter(
+				(l) => l.occurredAt.slice(0, 10) === iso && l.status === 'missed'
+			).length;
+			out.push({
+				date: iso,
+				label: d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' }),
+				completed: trend?.completedCount ?? logCompleted,
+				missed: trend?.missedCount ?? logMissed
+			});
+		}
+		return out;
+	});
+
+	const selectedDayDetail = $derived(
+		selectedDay ? cadenceDays.find((d) => d.date === selectedDay) ?? null : null
+	);
+
+	const checklistDone = $derived(
+		Boolean(
+			dashboard.checklist?.hasHabit &&
+				dashboard.checklist?.hasLog &&
+				dashboard.checklist?.hasIntegration &&
+				dashboard.checklist?.hasChallenge
+		)
+	);
+
 	function handleActivityLog(activityId: string, event: Event): void {
 		const customEvent = event as CustomEvent<{
 			status?: 'completed' | 'missed';
@@ -62,8 +100,8 @@
 			<strong>
 				{sync.syncStatus === 'syncing'
 					? 'Syncing...'
-					: sync.syncStatus === 'error'
-						? 'Retrying'
+					: sync.syncStatus === 'error' || dashboard.degraded.length > 0
+						? 'Analytics unavailable, retrying'
 						: 'Up to date'}
 			</strong>
 			<span class="tnum">· Last synced {dashboard.syncedAt.slice(0, 19).replace('T', ' ')} UTC</span>
@@ -92,6 +130,26 @@
 	completionRate={dashboard.summary.completionRate}
 />
 
+{#if dashboard.checklist && !checklistDone}
+	<section class="checklist-panel" aria-label="Getting started">
+		<h2>Getting started</h2>
+		<ul class="checklist-list">
+			<li class:done={dashboard.checklist.hasHabit}>
+				<a href="/activities/new">{dashboard.checklist.hasHabit ? '✓' : '○'} Create a habit</a>
+			</li>
+			<li class:done={dashboard.checklist.hasLog}>
+				<a href="#today-habits">{dashboard.checklist.hasLog ? '✓' : '○'} Log it</a>
+			</li>
+			<li class:done={dashboard.checklist.hasIntegration}>
+				<a href="/integrations">{dashboard.checklist.hasIntegration ? '✓' : '○'} Connect a device</a>
+			</li>
+			<li class:done={dashboard.checklist.hasChallenge}>
+				<a href="/challenges">{dashboard.checklist.hasChallenge ? '✓' : '○'} Join a challenge</a>
+			</li>
+		</ul>
+	</section>
+{/if}
+
 <form
 	bind:this={logFormEl}
 	method="POST"
@@ -114,12 +172,17 @@
 </form>
 
 <section class="dashboard-columns">
-	<div class="col-habits">
+	<div class="col-habits" id="today-habits">
 		<div class="section-head">
 			<h2>Today's habits</h2>
 			<a class="section-link" href="/activities">All habits</a>
 		</div>
-		{#if dashboard.activities.length === 0}
+		{#if sync.syncStatus === 'syncing' && dashboard.activities.length === 0}
+			<div class="card-stack" aria-busy="true" aria-label="Loading habits">
+				<div class="skeleton-row"></div>
+				<div class="skeleton-row"></div>
+			</div>
+		{:else if dashboard.activities.length === 0}
 			<div class="empty-panel">
 				<h3>No active habits yet</h3>
 				<p class="muted">Add your first habit to start tracking your daily loop.</p>
@@ -134,6 +197,7 @@
 							category={activity.category ?? 'General'}
 							status={activity.status === 'archived' ? 'archived' : 'active'}
 							streak={streakMap.get(activity.id) ?? 0}
+							sparkline={dashboard.activitySparklines?.[activity.id] ?? []}
 							schedule-text={activity.schedule
 								? `${activity.schedule.frequency}${activity.schedule.timeOfDay ? ` · ${activity.schedule.timeOfDay}` : ''}`
 								: 'No schedule set'}
@@ -166,9 +230,53 @@
 			<h2>7-day cadence (UTC)</h2>
 			<a class="section-link" href="/analytics">Full analytics</a>
 		</div>
+		<div class="cadence-strip" role="group" aria-label="7-day cadence selector">
+			{#each cadenceDays as day (day.date)}
+				<button
+					type="button"
+					class="cadence-pill tnum"
+					class:active={selectedDay === day.date}
+					class:has-activity={day.completed > 0}
+					aria-expanded={selectedDay === day.date}
+					onclick={() => {
+						selectedDay = selectedDay === day.date ? null : day.date;
+					}}
+				>
+					<span class="cadence-day">{day.label}</span>
+					<span class="cadence-dot">{day.completed}</span>
+				</button>
+			{/each}
+		</div>
+		{#if selectedDayDetail}
+			<div
+				class="cadence-popover"
+				role="dialog"
+				aria-label={`Details for ${selectedDayDetail.date}`}
+				tabindex="-1"
+				onkeydown={(e) => {
+					if (e.key === 'Escape') selectedDay = null;
+				}}
+			>
+				<div class="popover-head">
+					<strong class="tnum">{selectedDayDetail.date} (UTC)</strong>
+					<button
+						type="button"
+						class="btn btn-outline btn-xs"
+						onclick={() => {
+							selectedDay = null;
+						}}
+					>
+						Close
+					</button>
+				</div>
+				<p class="muted tnum">
+					{selectedDayDetail.completed} completed · {selectedDayDetail.missed} missed
+				</p>
+			</div>
+		{/if}
 		<hl-chart-widget
 			type="bar"
-			title="Completions by day (UTC)"
+			c-title="Completions by day (UTC)"
 			labels={chartLabels}
 			series={chartSeries}
 			empty-text="Record a habit completion to see your 7-day cadence."
@@ -358,5 +466,136 @@
 		display: flex;
 		gap: var(--hl-space-2);
 		margin-top: var(--hl-space-2);
+	}
+
+	.checklist-panel {
+		padding: var(--hl-space-4);
+		background: var(--hl-surface-muted);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-sm);
+		margin-bottom: var(--hl-space-5);
+	}
+
+	.checklist-panel h2 {
+		font-size: 1rem;
+		margin-bottom: var(--hl-space-2);
+	}
+
+	.checklist-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--hl-space-3);
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+
+	.checklist-list a {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font-size: 0.875rem;
+		font-weight: 600;
+		text-decoration: none;
+		color: var(--hl-text);
+		padding: 0.25rem 0.6rem;
+		border-radius: var(--hl-radius-xs);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+	}
+
+	.checklist-list li.done a {
+		color: var(--hl-success-fg);
+		background: var(--hl-success-bg);
+		border-color: transparent;
+	}
+
+	.cadence-strip {
+		display: grid;
+		grid-template-columns: repeat(7, minmax(0, 1fr));
+		gap: var(--hl-space-2);
+		margin-bottom: var(--hl-space-3);
+	}
+
+	.cadence-pill {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0.45rem 0.25rem;
+		border-radius: var(--hl-radius-sm);
+		border: 1px solid var(--hl-border);
+		background: var(--hl-surface);
+		color: var(--hl-text);
+		font: inherit;
+		font-size: 0.75rem;
+		cursor: pointer;
+		transition: border-color 140ms ease, background-color 140ms ease, transform 90ms ease;
+	}
+
+	.cadence-pill:hover {
+		border-color: var(--hl-primary);
+	}
+
+	.cadence-pill:active {
+		transform: scale(0.97);
+	}
+
+	.cadence-pill.has-activity .cadence-dot {
+		background: var(--hl-success-bg);
+		color: var(--hl-success-fg);
+	}
+
+	.cadence-pill.active {
+		border-color: var(--hl-primary);
+		background: var(--hl-info-bg);
+	}
+
+	.cadence-day {
+		color: var(--hl-text-muted);
+		font-weight: 600;
+	}
+
+	.cadence-dot {
+		min-width: 24px;
+		height: 24px;
+		border-radius: 999px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		font-weight: 700;
+		background: var(--hl-surface-muted);
+	}
+
+	.cadence-popover {
+		padding: var(--hl-space-3);
+		margin-bottom: var(--hl-space-3);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-primary);
+		border-radius: var(--hl-radius-sm);
+		box-shadow: var(--hl-shadow-md);
+	}
+
+	.cadence-popover p {
+		margin: 0.35rem 0 0;
+	}
+
+	.popover-head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: var(--hl-space-2);
+	}
+
+	.btn-xs {
+		padding: 0.2rem 0.55rem;
+		font-size: 0.75rem;
+	}
+
+	.skeleton-row {
+		height: 112px;
+		border-radius: var(--hl-radius-sm);
+		background: var(--hl-surface-muted);
+		border: 1px solid var(--hl-border);
 	}
 </style>

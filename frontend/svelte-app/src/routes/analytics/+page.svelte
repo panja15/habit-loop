@@ -25,6 +25,7 @@
 					: data.dailyTrends.map((d) => d.missedCount)
 		}
 	]);
+	const weekdayNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 </script>
 
 <section class="page-header">
@@ -38,19 +39,69 @@
 	</nav>
 </section>
 
-<div class="alert alert-info" role="note">
-	Time-of-day timing breakdown and tenant-wide rollup endpoints are not exposed by the analytics service.
-</div>
+{#if data.unavailable}
+	<div class="alert alert-warn" role="status">
+		Analytics data is temporarily unavailable. Showing partial or empty metrics while the service recovers.
+	</div>
+{/if}
 
 <section class="chart-section">
-	<hl-chart-widget
-		type={data.granularity === 'week' ? 'bar' : 'line'}
-		title={data.granularity === 'week' ? 'Weekly completions vs missed (UTC)' : 'Daily completions vs missed (UTC)'}
-		labels={chartLabels}
-		series={chartSeries}
-		empty-text="No trend data recorded yet."
-	></hl-chart-widget>
+	{#if data.unavailable && chartLabels.length === 0}
+		<div class="empty-panel">
+			<p class="muted">Trend chart is unavailable right now. Please try again shortly.</p>
+		</div>
+	{:else if chartLabels.length === 0}
+		<div class="empty-panel">
+			<p class="muted">No trend data recorded yet. Log a habit completion to see your chart.</p>
+		</div>
+	{:else}
+		<hl-chart-widget
+			type={data.granularity === 'week' ? 'bar' : 'line'}
+			c-title={data.granularity === 'week' ? 'Weekly completions vs missed (UTC)' : 'Daily completions vs missed (UTC)'}
+			labels={chartLabels}
+			series={chartSeries}
+			empty-text="No trend data recorded yet."
+		></hl-chart-widget>
+	{/if}
 </section>
+
+<section class="panel">
+	<h2>Best completion times (UTC)</h2>
+	{#if data.timingUnavailable}
+		<p class="muted">Timing insights are temporarily unavailable.</p>
+	{:else if !data.timing || data.timing.totalCompleted === 0}
+		<p class="muted">No timing data recorded yet. Complete habits to discover your peak hours.</p>
+	{:else}
+		<div class="timing-grid tnum">
+			<div>
+				<h3>Top hours</h3>
+				<ul>
+					{#each data.timing.topHours as slot (slot.hour)}
+						<li>{String(slot.hour).padStart(2, '0')}:00 UTC — {slot.completed} completed</li>
+					{/each}
+				</ul>
+			</div>
+			<div>
+				<h3>Top weekdays</h3>
+				<ul>
+					{#each data.timing.topWeekdays as slot (slot.weekday)}
+						<li>{weekdayNames[slot.weekday] ?? `Day ${slot.weekday}`} — {slot.completed} completed</li>
+					{/each}
+				</ul>
+			</div>
+		</div>
+	{/if}
+</section>
+
+{#if data.tenantSummary}
+	<section class="panel">
+		<h2>Workspace summary (last 30 days)</h2>
+		<p class="muted tnum">
+			{data.tenantSummary.totalCompleted} completed · {data.tenantSummary.totalMissed} missed ·
+			{data.tenantSummary.completionRate}% completion rate across {data.tenantSummary.activeDays} active days
+		</p>
+	</section>
+{/if}
 
 <section class="panel">
 	<h2>Streaks by habit</h2>
@@ -146,5 +197,24 @@
 		background: var(--hl-surface-muted);
 		font-size: 0.8125rem;
 		color: var(--hl-text-muted);
+	}
+
+	.empty-panel {
+		padding: var(--hl-space-5);
+		background: var(--hl-surface);
+		border: 1px solid var(--hl-border);
+		border-radius: var(--hl-radius-md);
+		text-align: center;
+	}
+
+	.timing-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: var(--hl-space-4);
+	}
+
+	.timing-grid ul {
+		margin: var(--hl-space-2) 0 0;
+		padding-left: var(--hl-space-4);
 	}
 </style>

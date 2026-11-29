@@ -27,7 +27,10 @@ export class HlPartnerTile {
             <span class="provider">{this.provider}</span>
             <h3 class="name">{this.name || "Partner Integration"}</h3>
           </div>
-          <span class={`status ${this.status}`}>{this.status}</span>
+          <span class={`status ${this.status}`}>
+            <span class="status-dot" aria-hidden="true"></span>
+            {this.status}
+          </span>
         </header>
 
         <dl class="meta">

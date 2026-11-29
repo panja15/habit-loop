@@ -51,9 +51,21 @@ export const challengeProxy = createProxyMiddleware<Request, Response>({
     );
   },
   changeOrigin: true,
-  pathRewrite: {
-    "^/api/v1/challenges": `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenges`,
-    "^/api/v1/challenge-invites": `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenge-invites`,
+  pathRewrite: (_path, req) => {
+    const orig = req.originalUrl || _path;
+    if (orig.startsWith("/api/v1/challenge-invites")) {
+      return orig.replace(
+        /^\/api\/v1\/challenge-invites/,
+        `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenge-invites`,
+      );
+    }
+    if (orig.startsWith("/api/v1/challenges")) {
+      return orig.replace(
+        /^\/api\/v1\/challenges/,
+        `/api/v1/${config.CHALLENGE_SERVICE_NAME}/challenges`,
+      );
+    }
+    return orig;
   },
   on: {
     proxyReq: (proxyReq: ClientRequest, req: Request) => {

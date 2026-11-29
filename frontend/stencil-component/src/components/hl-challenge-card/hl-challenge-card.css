@@ -45,7 +45,35 @@
 
 .badges {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
+}
+
+.badge.days-left {
+  background: var(--hl-info-bg, #e8f0fe);
+  color: var(--hl-info-fg, #1749b3);
+  font-variant-numeric: tabular-nums;
+}
+
+.progress-ring {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.ring-track {
+  stroke: var(--hl-surface-muted, #e9eef4);
+}
+
+.ring-fill {
+  stroke: var(--hl-primary, #1749b3);
+  transition: stroke-dashoffset 280ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring-fill {
+    transition: none;
+  }
 }
 
 .badge {

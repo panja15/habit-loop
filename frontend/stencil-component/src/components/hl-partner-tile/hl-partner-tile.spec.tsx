@@ -9,6 +9,7 @@ describe("hl-partner-tile", () => {
     });
 
     expect(page.root?.shadowRoot?.querySelector(".provider")?.textContent).toBe("strava");
+    expect(page.root?.shadowRoot?.querySelector(".status-dot")).not.toBeNull();
     const spy = jest.fn();
     page.root?.addEventListener("hlManage", spy);
     (page.root?.shadowRoot?.querySelector(".btn") as HTMLButtonElement).click();

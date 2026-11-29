@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
+	import { untrack } from 'svelte';
+
 	let {
 		completed = 0,
 		missed = 0,
@@ -14,7 +17,53 @@
 	const radius = 52;
 	const circumference = 2 * Math.PI * radius;
 	const pct = $derived(Math.max(0, Math.min(100, Math.round(completionRate * 100))));
-	const dashOffset = $derived(circumference * (1 - pct / 100));
+
+	let mounted = $state(false);
+	let displayPct = $state(untrack(() => Math.max(0, Math.min(100, Math.round(completionRate * 100)))));
+	let displayCompleted = $state(untrack(() => completed));
+	let displayMissed = $state(untrack(() => missed));
+	let displayStreaks = $state(untrack(() => activeStreaks));
+
+	$effect(() => {
+		if (!browser) return;
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		if (reduceMotion) {
+			mounted = true;
+			displayPct = pct;
+			displayCompleted = completed;
+			displayMissed = missed;
+			displayStreaks = activeStreaks;
+			return;
+		}
+		if (!mounted) {
+			mounted = true;
+			const start = performance.now();
+			const duration = 500;
+			const targetPct = pct;
+			const targetComp = completed;
+			const targetMiss = missed;
+			const targetStr = activeStreaks;
+			const step = (now: number) => {
+				const t = Math.min(1, (now - start) / duration);
+				const ease = 1 - Math.pow(1 - t, 3);
+				displayPct = Math.round(targetPct * ease);
+				displayCompleted = Math.round(targetComp * ease);
+				displayMissed = Math.round(targetMiss * ease);
+				displayStreaks = Math.round(targetStr * ease);
+				if (t < 1) requestAnimationFrame(step);
+			};
+			requestAnimationFrame(step);
+		} else {
+			displayPct = pct;
+			displayCompleted = completed;
+			displayMissed = missed;
+			displayStreaks = activeStreaks;
+		}
+	});
+
+	const dashOffset = $derived(
+		mounted ? circumference * (1 - pct / 100) : circumference
+	);
 </script>
 
 <div class="loop-hero" aria-label="Daily loop summary">
@@ -35,7 +84,7 @@
 			/>
 		</svg>
 		<div class="ring-center">
-			<strong class="ring-pct tnum">{pct}%</strong>
+			<strong class="ring-pct tnum">{displayPct}%</strong>
 			<span class="ring-caption">Loop rate</span>
 		</div>
 	</div>
@@ -43,15 +92,15 @@
 	<dl class="kpi-strip">
 		<div class="kpi-item">
 			<dt>Completed</dt>
-			<dd class="tnum">{completed}</dd>
+			<dd class="tnum">{displayCompleted}</dd>
 		</div>
 		<div class="kpi-item">
 			<dt>Missed</dt>
-			<dd class="tnum">{missed}</dd>
+			<dd class="tnum">{displayMissed}</dd>
 		</div>
 		<div class="kpi-item">
 			<dt>Active streaks</dt>
-			<dd class="tnum">{activeStreaks}</dd>
+			<dd class="tnum">{displayStreaks}</dd>
 		</div>
 	</dl>
 </div>

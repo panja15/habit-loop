@@ -1,10 +1,14 @@
 import {
 	leaderboardResponseSchema,
+	tenantSummaryResponseSchema,
+	timingSummaryResponseSchema,
 	userStreaksResponseSchema,
 	userSummaryResponseSchema,
 	userTrendsResponseSchema,
 	type DailyTrend,
 	type LeaderboardItem,
+	type TenantSummary,
+	type TimingSummary,
 	type UserStreak,
 	type UserSummary
 } from '$lib/schemas/analytics.schema';
@@ -69,6 +73,36 @@ export async function getChallengeLeaderboard(
 		accessToken,
 		correlationId,
 		schema: leaderboardResponseSchema,
+		fetchImpl
+	});
+	return res.data;
+}
+
+export async function getUserTiming(
+	accessToken: string,
+	correlationId?: string,
+	fetchImpl?: typeof fetch
+): Promise<TimingSummary> {
+	const res = await gatewayFetch({
+		path: '/api/v1/analytics/timing',
+		accessToken,
+		correlationId,
+		schema: timingSummaryResponseSchema,
+		fetchImpl
+	});
+	return res.data;
+}
+
+export async function getTenantSummary(
+	accessToken: string,
+	correlationId?: string,
+	fetchImpl?: typeof fetch
+): Promise<TenantSummary> {
+	const res = await gatewayFetch({
+		path: '/api/v1/analytics/tenant/summary',
+		accessToken,
+		correlationId,
+		schema: tenantSummaryResponseSchema,
 		fetchImpl
 	});
 	return res.data;

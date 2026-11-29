@@ -7,7 +7,7 @@ import { logger } from "../utils/logger.js";
  */
 export class RabbitMqPublisher {
   constructor(options = {}) {
-    this.amqpUrl = options.amqpUrl || config.RABBITMQ_URL || "amqp://localhost:5672";
+    this.amqpUrl = options.amqpUrl || config.RABBITMQ_URL || "amqp://habitloop-rabbitmq:5672";
     this.exchangeName = options.exchangeName || config.EXCHANGE_NAME || "habitloop.events";
     this.connection = null;
     this.confirmChannel = null;
@@ -124,6 +124,9 @@ export class RabbitMqPublisher {
  * LocalLogPublisher is the fallback adapter for local dev and testing.
  */
 export class LocalLogPublisher {
+  async connect() { }
+  async close() { }
+
   async publish(event, options = {}) {
     logger.info({
       correlationId: options.correlationId,
@@ -138,13 +141,12 @@ export class LocalLogPublisher {
     return { success: true, mode: "local_log", eventId: event.eventId };
   }
 
-  async close() {}
 }
 
 export function createEventPublisher(mode = config.EVENT_PUBLISHER) {
   if (mode === "rabbitmq" && process.env.NODE_ENV !== "test") {
     const publisher = new RabbitMqPublisher();
-    publisher.connect().catch(() => {});
+    publisher.connect().catch(() => { });
     return publisher;
   }
   return new LocalLogPublisher();

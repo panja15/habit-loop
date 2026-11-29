@@ -132,7 +132,11 @@ hl-chart-widget:not(:defined) {
   line-height: 1.25;
   cursor: pointer;
   text-decoration: none;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 90ms ease;
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .btn-primary {
@@ -249,6 +253,28 @@ hl-chart-widget:not(:defined) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.sheet-dialog {
+  max-width: 440px;
+  width: calc(100% - 2rem);
+  padding: var(--hl-space-5);
+  border-radius: var(--hl-radius-lg);
+  border: 1px solid var(--hl-border);
+  background: var(--hl-surface);
+  color: var(--hl-text);
+  box-shadow: var(--hl-shadow-md);
+}
+
+.sheet-dialog::backdrop {
+  background: rgba(13, 17, 23, 0.55);
+}
+
+.sheet-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--hl-space-2);
+  margin-top: var(--hl-space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {

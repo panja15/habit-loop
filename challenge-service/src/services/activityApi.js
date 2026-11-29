@@ -15,8 +15,9 @@ export class ActivityApiClient {
         timeout: 5000,
       });
 
-      const activity = response.data?.data?.activity;
-      if (!activity) {
+      const payload = response.data?.data;
+      const activity = payload?.activity ?? payload;
+      if (!activity || !activity.id) {
         throw new AppError("Activity not found in activity service", 404);
       }
 
@@ -26,6 +27,9 @@ export class ActivityApiClient {
 
       return activity;
     } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
       if (error.response) {
         if (error.response.status === 404) {
           throw new AppError("Activity not found or belongs to another tenant", 404);

@@ -10,6 +10,7 @@ export class ParticipationController {
         req.user,
         authToken
       );
+      console.log(req.body)
       res.status(201).json({ status: "success", data: { participation } });
     } catch (err) {
       next(err);

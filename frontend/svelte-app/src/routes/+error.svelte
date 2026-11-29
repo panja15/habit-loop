@@ -5,7 +5,11 @@
 <section class="error-box" aria-labelledby="error-heading">
 	<h1 id="error-heading" class="tnum">Error {page.status}</h1>
 	<p class="muted">{page.error?.message ?? 'We could not load this page right now.'}</p>
-	<a class="btn btn-primary" href="/dashboard">Return to dashboard</a>
+	{#if page.url.pathname.startsWith('/challenges')}
+		<a class="btn btn-primary" href="/challenges">Back to challenges</a>
+	{:else}
+		<a class="btn btn-primary" href="/dashboard">Return to dashboard</a>
+	{/if}
 </section>
 
 <style>

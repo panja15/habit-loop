@@ -7,8 +7,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (!locals.session?.tenantId) {
 		throw redirect(303, '/login');
 	}
-	const invites = await listMyInvites(locals.session.accessToken, locals.correlationId);
-	return { invites };
+	try {
+		const invites = await listMyInvites(locals.session.accessToken, locals.correlationId);
+		return { invites, unavailable: false };
+	} catch (err) {
+		const status = err instanceof ApiError ? err.status : 500;
+		console.error('[challenges.invites.load] Failed to load invites', {
+			status,
+			correlationId: locals.correlationId
+		});
+		return { invites: [], unavailable: true };
+	}
 };
 
 export const actions: Actions = {

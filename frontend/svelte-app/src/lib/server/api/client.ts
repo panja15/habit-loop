@@ -171,6 +171,12 @@ export async function gatewayFetch<T>(opts: GatewayRequestOptions<T>): Promise<T
 	}
 
 	if (!response.ok) {
+		console.error('[gatewayFetch]', {
+			method: opts.method ?? 'GET',
+			path: opts.path,
+			status: response.status,
+			correlationId: opts.correlationId
+		});
 		throw parseErrorPayload(response.status, jsonBody, retryAfter);
 	}
 

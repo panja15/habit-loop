@@ -18,7 +18,7 @@ const configSchema = z.object({
   DISCOVERY_SERVICE_PORT: z.string().default("8500"),
   HEALTH_CHECK_INTERVAL: z.string().default("10s"),
 
-  DB_URL: z.string().optional(),
+  DB_URL: z.string(),
   DB_HOST: z.string().default("localhost"),
   DB_PORT: z.coerce.number().int().positive().default(5432),
   DB_NAME: z.string().default("habitloop_recommendations"),

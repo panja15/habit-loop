@@ -5,20 +5,442 @@
  * It contains typing information for all components that exist in this project.
  */
 import { HTMLStencilElement, JSXBase } from "@stencil/core/internal";
+import { ActivityLogEventDetail } from "./components/hl-activity-summary/hl-activity-summary";
+import { ChartPointSelectDetail, ChartSeries } from "./components/hl-chart-widget/hl-chart-widget";
+export { ActivityLogEventDetail } from "./components/hl-activity-summary/hl-activity-summary";
+export { ChartPointSelectDetail, ChartSeries } from "./components/hl-chart-widget/hl-chart-widget";
 export namespace Components {
+    interface HlActivitySummary {
+        /**
+          * @default ""
+         */
+        "category": string;
+        /**
+          * @default 0
+         */
+        "completedCount": number;
+        /**
+          * @default ""
+         */
+        "lastLoggedAt": string;
+        /**
+          * @default false
+         */
+        "loading": boolean;
+        /**
+          * @default 0
+         */
+        "missedCount": number;
+        /**
+          * @default ""
+         */
+        "name": string;
+        /**
+          * @default "No schedule"
+         */
+        "scheduleText": string;
+        /**
+          * @default []
+         */
+        "sparkline": number[];
+        /**
+          * @default "active"
+         */
+        "status": "active" | "archived";
+        /**
+          * @default 0
+         */
+        "streak": number;
+    }
+    interface HlChallengeCard {
+        /**
+          * @default ""
+         */
+        "cTitle": string;
+        /**
+          * @default ""
+         */
+        "description": string;
+        /**
+          * @default ""
+         */
+        "endDate": string;
+        /**
+          * @default false
+         */
+        "joined": boolean;
+        /**
+          * @default 0
+         */
+        "participantCount": number;
+        /**
+          * @default "active"
+         */
+        "phase": string;
+        "progress"?: number;
+        /**
+          * @default ""
+         */
+        "startDate": string;
+        /**
+          * @default 0
+         */
+        "targetCount": number;
+        /**
+          * @default "private"
+         */
+        "visibility": "private" | "public";
+    }
+    interface HlChartWidget {
+        /**
+          * @default ""
+         */
+        "cTitle": string;
+        /**
+          * @default "No chart data available yet."
+         */
+        "emptyText": string;
+        /**
+          * @default []
+         */
+        "labels": string[];
+        /**
+          * @default false
+         */
+        "loading": boolean;
+        /**
+          * @default []
+         */
+        "series": ChartSeries[];
+        /**
+          * @default "bar"
+         */
+        "type": "line" | "bar";
+        /**
+          * @default ""
+         */
+        "unit": string;
+    }
+    interface HlPartnerTile {
+        /**
+          * @default ""
+         */
+        "lastEventAt": string;
+        /**
+          * @default ""
+         */
+        "lastEventStatus": string;
+        /**
+          * @default 0
+         */
+        "linkedCount": number;
+        /**
+          * @default ""
+         */
+        "name": string;
+        /**
+          * @default ""
+         */
+        "provider": string;
+        /**
+          * @default "active"
+         */
+        "status": "active" | "inactive" | "revoked";
+    }
+}
+export interface HlActivitySummaryCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLHlActivitySummaryElement;
+}
+export interface HlChallengeCardCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLHlChallengeCardElement;
+}
+export interface HlChartWidgetCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLHlChartWidgetElement;
+}
+export interface HlPartnerTileCustomEvent<T> extends CustomEvent<T> {
+    detail: T;
+    target: HTMLHlPartnerTileElement;
 }
 declare global {
+    interface HTMLHlActivitySummaryElementEventMap {
+        "hlLog": ActivityLogEventDetail;
+        "hlOpen": void;
+    }
+    interface HTMLHlActivitySummaryElement extends Components.HlActivitySummary, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLHlActivitySummaryElementEventMap>(type: K, listener: (this: HTMLHlActivitySummaryElement, ev: HlActivitySummaryCustomEvent<HTMLHlActivitySummaryElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLHlActivitySummaryElementEventMap>(type: K, listener: (this: HTMLHlActivitySummaryElement, ev: HlActivitySummaryCustomEvent<HTMLHlActivitySummaryElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLHlActivitySummaryElement: {
+        prototype: HTMLHlActivitySummaryElement;
+        new (): HTMLHlActivitySummaryElement;
+    };
+    interface HTMLHlChallengeCardElementEventMap {
+        "hlJoin": void;
+        "hlOpen": void;
+    }
+    interface HTMLHlChallengeCardElement extends Components.HlChallengeCard, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLHlChallengeCardElementEventMap>(type: K, listener: (this: HTMLHlChallengeCardElement, ev: HlChallengeCardCustomEvent<HTMLHlChallengeCardElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLHlChallengeCardElementEventMap>(type: K, listener: (this: HTMLHlChallengeCardElement, ev: HlChallengeCardCustomEvent<HTMLHlChallengeCardElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLHlChallengeCardElement: {
+        prototype: HTMLHlChallengeCardElement;
+        new (): HTMLHlChallengeCardElement;
+    };
+    interface HTMLHlChartWidgetElementEventMap {
+        "hlPointSelect": ChartPointSelectDetail;
+    }
+    interface HTMLHlChartWidgetElement extends Components.HlChartWidget, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLHlChartWidgetElementEventMap>(type: K, listener: (this: HTMLHlChartWidgetElement, ev: HlChartWidgetCustomEvent<HTMLHlChartWidgetElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLHlChartWidgetElementEventMap>(type: K, listener: (this: HTMLHlChartWidgetElement, ev: HlChartWidgetCustomEvent<HTMLHlChartWidgetElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLHlChartWidgetElement: {
+        prototype: HTMLHlChartWidgetElement;
+        new (): HTMLHlChartWidgetElement;
+    };
+    interface HTMLHlPartnerTileElementEventMap {
+        "hlManage": void;
+    }
+    interface HTMLHlPartnerTileElement extends Components.HlPartnerTile, HTMLStencilElement {
+        addEventListener<K extends keyof HTMLHlPartnerTileElementEventMap>(type: K, listener: (this: HTMLHlPartnerTileElement, ev: HlPartnerTileCustomEvent<HTMLHlPartnerTileElementEventMap[K]>) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | AddEventListenerOptions): void;
+        addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLHlPartnerTileElementEventMap>(type: K, listener: (this: HTMLHlPartnerTileElement, ev: HlPartnerTileCustomEvent<HTMLHlPartnerTileElementEventMap[K]>) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof DocumentEventMap>(type: K, listener: (this: Document, ev: DocumentEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener<K extends keyof HTMLElementEventMap>(type: K, listener: (this: HTMLElement, ev: HTMLElementEventMap[K]) => any, options?: boolean | EventListenerOptions): void;
+        removeEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | EventListenerOptions): void;
+    }
+    var HTMLHlPartnerTileElement: {
+        prototype: HTMLHlPartnerTileElement;
+        new (): HTMLHlPartnerTileElement;
+    };
     interface HTMLElementTagNameMap {
+        "hl-activity-summary": HTMLHlActivitySummaryElement;
+        "hl-challenge-card": HTMLHlChallengeCardElement;
+        "hl-chart-widget": HTMLHlChartWidgetElement;
+        "hl-partner-tile": HTMLHlPartnerTileElement;
     }
 }
 declare namespace LocalJSX {
+    interface HlActivitySummary {
+        /**
+          * @default ""
+         */
+        "category"?: string;
+        /**
+          * @default 0
+         */
+        "completedCount"?: number;
+        /**
+          * @default ""
+         */
+        "lastLoggedAt"?: string;
+        /**
+          * @default false
+         */
+        "loading"?: boolean;
+        /**
+          * @default 0
+         */
+        "missedCount"?: number;
+        /**
+          * @default ""
+         */
+        "name"?: string;
+        "onHlLog"?: (event: HlActivitySummaryCustomEvent<ActivityLogEventDetail>) => void;
+        "onHlOpen"?: (event: HlActivitySummaryCustomEvent<void>) => void;
+        /**
+          * @default "No schedule"
+         */
+        "scheduleText"?: string;
+        /**
+          * @default []
+         */
+        "sparkline"?: number[];
+        /**
+          * @default "active"
+         */
+        "status"?: "active" | "archived";
+        /**
+          * @default 0
+         */
+        "streak"?: number;
+    }
+    interface HlChallengeCard {
+        /**
+          * @default ""
+         */
+        "cTitle"?: string;
+        /**
+          * @default ""
+         */
+        "description"?: string;
+        /**
+          * @default ""
+         */
+        "endDate"?: string;
+        /**
+          * @default false
+         */
+        "joined"?: boolean;
+        "onHlJoin"?: (event: HlChallengeCardCustomEvent<void>) => void;
+        "onHlOpen"?: (event: HlChallengeCardCustomEvent<void>) => void;
+        /**
+          * @default 0
+         */
+        "participantCount"?: number;
+        /**
+          * @default "active"
+         */
+        "phase"?: string;
+        "progress"?: number;
+        /**
+          * @default ""
+         */
+        "startDate"?: string;
+        /**
+          * @default 0
+         */
+        "targetCount"?: number;
+        /**
+          * @default "private"
+         */
+        "visibility"?: "private" | "public";
+    }
+    interface HlChartWidget {
+        /**
+          * @default ""
+         */
+        "cTitle"?: string;
+        /**
+          * @default "No chart data available yet."
+         */
+        "emptyText"?: string;
+        /**
+          * @default []
+         */
+        "labels"?: string[];
+        /**
+          * @default false
+         */
+        "loading"?: boolean;
+        "onHlPointSelect"?: (event: HlChartWidgetCustomEvent<ChartPointSelectDetail>) => void;
+        /**
+          * @default []
+         */
+        "series"?: ChartSeries[];
+        /**
+          * @default "bar"
+         */
+        "type"?: "line" | "bar";
+        /**
+          * @default ""
+         */
+        "unit"?: string;
+    }
+    interface HlPartnerTile {
+        /**
+          * @default ""
+         */
+        "lastEventAt"?: string;
+        /**
+          * @default ""
+         */
+        "lastEventStatus"?: string;
+        /**
+          * @default 0
+         */
+        "linkedCount"?: number;
+        /**
+          * @default ""
+         */
+        "name"?: string;
+        "onHlManage"?: (event: HlPartnerTileCustomEvent<void>) => void;
+        /**
+          * @default ""
+         */
+        "provider"?: string;
+        /**
+          * @default "active"
+         */
+        "status"?: "active" | "inactive" | "revoked";
+    }
+
+    interface HlActivitySummaryAttributes {
+        "name": string;
+        "category": string;
+        "status": "active" | "archived";
+        "scheduleText": string;
+        "streak": number;
+        "completedCount": number;
+        "missedCount": number;
+        "lastLoggedAt": string;
+        "loading": boolean;
+    }
+    interface HlChallengeCardAttributes {
+        "cTitle": string;
+        "description": string;
+        "visibility": "private" | "public";
+        "phase": string;
+        "startDate": string;
+        "endDate": string;
+        "targetCount": number;
+        "participantCount": number;
+        "progress": number;
+        "joined": boolean;
+    }
+    interface HlChartWidgetAttributes {
+        "type": "line" | "bar";
+        "cTitle": string;
+        "unit": string;
+        "emptyText": string;
+        "loading": boolean;
+    }
+    interface HlPartnerTileAttributes {
+        "provider": string;
+        "name": string;
+        "status": "active" | "inactive" | "revoked";
+        "linkedCount": number;
+        "lastEventAt": string;
+        "lastEventStatus": string;
+    }
+
     interface IntrinsicElements {
+        "hl-activity-summary": Omit<HlActivitySummary, keyof HlActivitySummaryAttributes> & { [K in keyof HlActivitySummary & keyof HlActivitySummaryAttributes]?: HlActivitySummary[K] } & { [K in keyof HlActivitySummary & keyof HlActivitySummaryAttributes as `attr:${K}`]?: HlActivitySummaryAttributes[K] } & { [K in keyof HlActivitySummary & keyof HlActivitySummaryAttributes as `prop:${K}`]?: HlActivitySummary[K] };
+        "hl-challenge-card": Omit<HlChallengeCard, keyof HlChallengeCardAttributes> & { [K in keyof HlChallengeCard & keyof HlChallengeCardAttributes]?: HlChallengeCard[K] } & { [K in keyof HlChallengeCard & keyof HlChallengeCardAttributes as `attr:${K}`]?: HlChallengeCardAttributes[K] } & { [K in keyof HlChallengeCard & keyof HlChallengeCardAttributes as `prop:${K}`]?: HlChallengeCard[K] };
+        "hl-chart-widget": Omit<HlChartWidget, keyof HlChartWidgetAttributes> & { [K in keyof HlChartWidget & keyof HlChartWidgetAttributes]?: HlChartWidget[K] } & { [K in keyof HlChartWidget & keyof HlChartWidgetAttributes as `attr:${K}`]?: HlChartWidgetAttributes[K] } & { [K in keyof HlChartWidget & keyof HlChartWidgetAttributes as `prop:${K}`]?: HlChartWidget[K] };
+        "hl-partner-tile": Omit<HlPartnerTile, keyof HlPartnerTileAttributes> & { [K in keyof HlPartnerTile & keyof HlPartnerTileAttributes]?: HlPartnerTile[K] } & { [K in keyof HlPartnerTile & keyof HlPartnerTileAttributes as `attr:${K}`]?: HlPartnerTileAttributes[K] } & { [K in keyof HlPartnerTile & keyof HlPartnerTileAttributes as `prop:${K}`]?: HlPartnerTile[K] };
     }
 }
 export { LocalJSX as JSX };
 declare module "@stencil/core" {
     export namespace JSX {
         interface IntrinsicElements {
+            "hl-activity-summary": LocalJSX.IntrinsicElements["hl-activity-summary"] & JSXBase.HTMLAttributes<HTMLHlActivitySummaryElement>;
+            "hl-challenge-card": LocalJSX.IntrinsicElements["hl-challenge-card"] & JSXBase.HTMLAttributes<HTMLHlChallengeCardElement>;
+            "hl-chart-widget": LocalJSX.IntrinsicElements["hl-chart-widget"] & JSXBase.HTMLAttributes<HTMLHlChartWidgetElement>;
+            "hl-partner-tile": LocalJSX.IntrinsicElements["hl-partner-tile"] & JSXBase.HTMLAttributes<HTMLHlPartnerTileElement>;
         }
     }
 }
