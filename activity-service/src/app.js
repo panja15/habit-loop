@@ -82,8 +82,10 @@ if (process.env.NODE_ENV !== "test") {
     try {
       await connectDB();
       await syncDB();
+
       await eventPublisher.connect();
       outboxRelay.start();
+
 
       server = app.listen(config.PORT, async () => {
         logger.info({

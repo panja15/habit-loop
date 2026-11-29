@@ -71,10 +71,7 @@ app.use((error, req, res, next) => {
 export const startServer = async () => {
   try {
     await connectDB();
-
-    if (config.NODE_ENV === "development") {
-      await syncDB();
-    }
+    await syncDB();
 
     const server = app.listen(config.PORT, async () => {
       logger.info({
