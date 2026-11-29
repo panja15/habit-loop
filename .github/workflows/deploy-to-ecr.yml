@@ -4,7 +4,7 @@ name: Build and Push HabitLoop Images to ECR
 on:
   push:
     branches:
-      - main
+      - master
     paths:
       - 'activity-service/**'
       - 'analytics-service/**'
