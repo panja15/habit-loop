@@ -1,0 +1,79 @@
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Dependencies (install inside Docker)
+node_modules/
+**/node_modules/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+!**/.env.template
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Build output
+dist/
+build/
+out/
+.next/
+.svelte-kit/
+.vercel/
+.netlify/
+coverage/
+.nyc_output/
+
+# StencilJS generated output
+www/
+loader/
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local database data
+data/
+database-data/
+postgres-data/
+redis-data/
+rabbitmq-data/
+dynamodb-data/
+*.sqlite
+*.sqlite3
+*.db
+
+# Certificates and private keys
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# Temporary files
+.tmp/
+.temp/
+.cache/
+*.swp
+*.bak
+
+# Documentation exports
+*.pdf
+*.docx
