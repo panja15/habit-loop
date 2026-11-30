@@ -27,8 +27,8 @@ const configSchema = z.object({
   DYNAMODB_ENDPOINT: z.string().optional(),
   DYNAMODB_REGION: z.string().default("ap-south-1"),
   DYNAMODB_TABLE_NAME: z.string().default("habitloop_analytics"),
-  AWS_ACCESS_KEY_ID: z.string().default(""),
-  AWS_SECRET_ACCESS_KEY: z.string().default(""),
+  AWS_ACCESS_KEY_ID: z.string().optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().optional(),
 
   JWT_ACCESS_SECRET: z.string().default("replace_with_a_long_random_secret"),
   JWT_INTERNAL_SECRET: z.string().default("replace_with_another_long_random_secret"),
