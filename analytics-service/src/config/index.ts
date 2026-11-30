@@ -25,10 +25,10 @@ const configSchema = z.object({
   RABBITMQ_DLQ: z.string().default("analytics-service.events.dlq"),
 
   DYNAMODB_ENDPOINT: z.string().optional(),
-  DYNAMODB_REGION: z.string().default("us-east-1"),
+  DYNAMODB_REGION: z.string().default("ap-south-1"),
   DYNAMODB_TABLE_NAME: z.string().default("habitloop_analytics"),
-  AWS_ACCESS_KEY_ID: z.string().default("local"),
-  AWS_SECRET_ACCESS_KEY: z.string().default("local"),
+  AWS_ACCESS_KEY_ID: z.string().default(""),
+  AWS_SECRET_ACCESS_KEY: z.string().default(""),
 
   JWT_ACCESS_SECRET: z.string().default("replace_with_a_long_random_secret"),
   JWT_INTERNAL_SECRET: z.string().default("replace_with_another_long_random_secret"),
